@@ -1,0 +1,179 @@
+/* Shared by the Flask pages and the hosted Android view. Native insets
+   are consumed by the frame, so env() only adds space in a browser. */
+:root {
+  --available-height:100vh;
+  --top:calc(var(--view-top,0px) + env(safe-area-inset-top,0px));
+  --height:calc(var(--available-height) - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+  --left:env(safe-area-inset-left,0px);
+  --right:env(safe-area-inset-right,0px);
+  /* Reserve only the sticky header. Bottom padding makes Chromium chase
+     the caret on every keystroke inside a sticky panel. */
+  scroll-padding-top:5rem;
+}
+@supports(height:100dvh){:root{--available-height:100dvh}}
+*,*::before,*::after{box-sizing:border-box}
+body .grid > *,body .flex > *{min-width:0}
+body :is(input,select,textarea,button,img,video,canvas,iframe){max-width:100%}
+body :is(input,select,textarea){min-width:0;scroll-margin-block:1rem}
+body :is(button,a){touch-action:manipulation}
+body :focus-visible{outline:2px solid #0891b2;outline-offset:2px}
+body :is(.card,article,section,form,.grid,.flex){overflow-wrap:anywhere}
+body .hsas-scroll{
+  width:100%;min-width:0;max-width:100%;overflow-x:auto;overscroll-behavior-inline:contain;
+  overflow-wrap:normal
+}
+body .hsas-scroll table{min-width:max-content}
+body .hsas-scroll :is(td,th){max-width:min(75vw,36rem);white-space:normal;overflow-wrap:anywhere}
+body #notifBadge{right:0;top:0}
+body #notifToggle{min-width:48px;min-height:48px}
+body div[id$="Modal"],body #notifPanel{
+  top:var(--top);bottom:auto;max-height:var(--height);overflow:auto;
+  overscroll-behavior:contain;z-index:11000
+}
+body div[id$="Modal"]{
+  height:var(--height);left:var(--left);right:var(--right);padding:8px
+}
+body div[id$="Modal"] > div{
+  min-width:0;max-height:calc(var(--height) - 16px);overflow:auto;overflow-wrap:anywhere
+}
+body #notifPanel{position:fixed;right:calc(var(--right) + 8px);width:min(390px,100% - var(--left) - var(--right) - 16px);
+  top:calc(var(--top) + 4.5rem);max-height:calc(var(--height) - 5rem)}
+#hsasMenu,#hsasDrawer > button{
+  display:grid;place-items:center;flex:none;width:48px;height:48px;font-size:2rem;color:#0f766e
+}
+#hsasDrawer{
+  position:fixed;inset:var(--top) var(--right) auto auto;width:min(86vw,21rem);
+  max-width:100%;height:var(--height);max-height:none;margin:0;padding:1rem;
+  color:inherit;background:white;overflow:auto;overscroll-behavior:contain
+}
+#hsasDrawer::backdrop{background:#0f172a66}
+#hsasDrawer > button{margin-left:auto}
+#hsasDrawer > div{display:flex;flex-direction:column;align-items:stretch;gap:.75rem;margin-block:.75rem}
+#hsasDrawer > div > *{margin:0;white-space:normal;text-align:center}
+#hsasDrawer a{display:flex;align-items:center;justify-content:center}
+@media(prefers-reduced-motion:no-preference){
+  #hsasDrawer[open]{animation:slide-menu .18s ease-out}
+  @keyframes slide-menu{from{transform:translateX(100%)}}
+}
+#chatPanel.hidden,#adminChatPanel.hidden,#chatbotContainer.chatbot-hidden{display:none!important}
+:is(#chatMessages,#adminChatMessages){min-height:0;overscroll-behavior:contain}
+:is(#chatMessages,#adminChatMessages) > *{flex-shrink:0;min-width:0;max-width:100%;overflow-wrap:anywhere}
+:is(#chatMessages,#adminChatMessages) :is(pre,a,button){white-space:pre-wrap;overflow-wrap:anywhere}
+:is(#chatMessages,#adminChatMessages) .flex:has(> button){flex-wrap:wrap}
+#chatInput,#adminChatInput{width:0;min-width:0;flex:1 1 auto}
+:is(#chatSend,#sendMessage,#adminChatSend,#chatClose,#adminChatClose,#closeChatbot){flex-shrink:0}
+@media(max-width:1279px),(max-height:650px){
+  :is(#chatPanel,#adminChatPanel,#chatbotContainer):not(.hidden):not(.chatbot-hidden):not(aside #chatPanel){
+    display:flex!important;flex-direction:column;position:fixed;transform:none;
+    top:calc(var(--top) + 6px);bottom:auto;right:calc(var(--right) + 6px);
+    width:min(430px,100vw - var(--left) - var(--right) - 12px);margin:0;
+    height:calc(var(--height) - 12px);max-height:none;z-index:10010;overflow:hidden
+  }
+}
+@media(max-width:1279px){
+  aside #chatPanel:not(.hidden){
+    display:flex!important;flex-direction:column;position:fixed;
+    inset:calc(var(--top) + 6px) calc(var(--right) + 6px) auto auto;
+    width:min(430px,100vw - var(--left) - var(--right) - 12px);margin:0;
+    height:calc(var(--height) - 12px);max-height:none;z-index:10010;overflow:hidden
+  }
+  body:has(#chatPanel,#adminChatPanel,#chatbotContainer){padding-bottom:calc(5rem + env(safe-area-inset-bottom))}
+  body :is(.fixed.bottom-6,#chatMobileToggle){bottom:calc(.75rem + env(safe-area-inset-bottom));right:calc(var(--right) + .75rem)}
+}
+.chat-active :is(#chatPanel,#adminChatPanel,#chatbotContainer)>*{flex-shrink:0;min-width:0}
+.chat-active :is(#chatMessages,#adminChatMessages){
+  flex:1 1 0!important;height:auto!important;max-height:none!important;min-height:0!important;overflow-y:auto
+}
+.chat-active :is(#doctorChatQuickRow,#adminChatQuickRow,#chatQuickRow){
+  max-height:clamp(48px,calc(var(--height)*.16),96px)!important;overflow:auto
+}
+.chat-active :is(#chatToggle,#adminChatToggle,#chatbotToggle,#chatMobileToggle){visibility:hidden}
+.compact-height.chat-active :is(#chatPanel,#adminChatPanel,#chatbotContainer)>*{padding-block:2px}
+.compact-height.chat-active :is(#doctorChatQuickRow,#adminChatQuickRow,#chatQuickRow){
+  flex-wrap:nowrap;overflow-x:auto;margin-block:0
+}
+.compact-height.chat-active :is(#doctorChatQuickRow,#adminChatQuickRow,#chatQuickRow) button{flex:none}
+.compact-height.chat-active :is(#chatPanel,#adminChatPanel)>:first-child p.text-xs{display:none}
+@media(max-width:1023px),(pointer:coarse){
+  body :is(input:not([type=checkbox],[type=radio],[type=hidden]),textarea,select){font-size:1rem;min-height:48px}
+  body :is(button,nav a,#hsasDrawer a,[role=button],.hsas-scroll a){min-height:48px;min-width:48px}
+  body button{white-space:normal;overflow-wrap:anywhere}
+  body :is(#chatClose,#adminChatClose,#closeChatbot){justify-items:center}
+}
+@media(max-width:1023px){
+  body{padding-inline:var(--left) var(--right);padding-top:env(safe-area-inset-top)}
+  body nav{top:env(safe-area-inset-top);padding:.45rem .85rem}
+  body nav:not(.flex)>div{padding-inline:0}
+  body nav .justify-between,body nav.flex{height:auto;gap:.5rem}
+  body nav .justify-between > div:first-child > :first-child,body nav.flex > div:first-child > :first-child{flex:none}
+  body nav :is(.text-2xl,.text-xl){font-size:clamp(1rem,5vw,1.375rem);line-height:1.2}
+  body .p-12{padding:clamp(1rem,5vw,2.25rem)}
+  body .max-h-screen.p-12{max-height:none;overflow-y:visible}
+  body .grid.md\:grid-cols-6{grid-template-columns:repeat(auto-fit,minmax(min(100%,10.5rem),1fr));gap:1rem}
+  body .grid.grid-cols-1.md\:grid-cols-4{grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:1rem}
+  body .flex.justify-between:has(> button,> input,> select,> .flex):not(nav,nav *,[id*="chat" i] *){flex-wrap:wrap;row-gap:.65rem}
+}
+@media(max-width:639px){
+  body :is(main,.p-6,.p-8){padding:1rem}
+  body .py-12{padding-block:1.5rem}
+  body :is(.gap-6,.gap-8,.gap-12){gap:1rem}
+  body .grid-cols-4{grid-template-columns:repeat(2,minmax(0,1fr))}
+  body h1:is(.text-4xl,.text-5xl,.text-6xl){font-size:clamp(1.65rem,7vw,2.4rem);line-height:1.18}
+  body .flex:has(> input,> select,> textarea):not([id*="chat" i] *,label){flex-wrap:wrap;gap:.5rem}
+  body .flex > :is(input:not([type=checkbox],[type=radio]),select,textarea):not([id*="chat" i] *){flex:1 1 10rem;margin-inline:0}
+  body .flex:has(> button + button):not(nav *,[id*="chat" i] *){flex-wrap:wrap;row-gap:.5rem}
+  body .grid-cols-3:not(.grid-cols-1){grid-template-columns:1fr}
+}
+@media(max-width:479px){
+  body :is(form,div[id$="Modal"]) .grid-cols-2{grid-template-columns:1fr}
+  body :is(form,div[id$="Modal"]) .col-span-2{grid-column:1/-1}
+}
+
+html.chat-active{scroll-padding-top:0}
+
+:is(#chatPanel,#adminChatPanel,#chatbotContainer){overscroll-behavior:contain;overflow-anchor:none}
+:is(#chatInput,#adminChatInput){scroll-margin:0}
+:is(#chatMessages,#adminChatMessages,.hsas-scroll,#chatQuickRow,#adminChatQuickRow,#doctorChatQuickRow){
+  overscroll-behavior:contain
+}
+@media(min-width:1280px){
+  aside #chatPanel{max-height:calc(var(--height) - 7rem)}
+  aside #chatPanel .chat-input{position:static;flex:none}
+}
+
+/* Keep the Patient Assistant title and composer outside the scrollable transcript. */
+aside #chatPanel > :first-child{flex:none;min-width:0;border-radius:inherit;border-bottom-left-radius:0;border-bottom-right-radius:0}
+aside #chatPanel > :first-child .flex > div{min-width:0;overflow-wrap:anywhere}
+aside #chatPanel :is(#chatClose,#chatSend){flex:none}
+aside #chatPanel #chatMessages{flex:1 1 0;min-height:0}
+aside #chatMessages .chat-bot{min-width:0;overflow-wrap:anywhere}
+aside #chatMessages table{white-space:nowrap;overflow-wrap:normal}
+@media(max-width:1279px){
+  .chat-active aside #chatPanel:not(.hidden){overflow:clip}
+  aside #chatClose{width:48px;height:48px}
+}
+
+/* Desktop popovers need a definite flex height as well as the mobile overlays. */
+@media(min-width:1280px) and (min-height:651px){
+  .chat-active :is(#adminChatPanel,#chatPanel,#chatbotContainer):not(aside #chatPanel){
+    display:flex;flex-direction:column;min-height:0;
+    height:min(35rem,calc(var(--height) - 7rem));
+    max-height:calc(var(--height) - 7rem)
+  }
+  .chat-active #chatbotContainer{height:min(33rem,calc(var(--height) - 7rem))}
+}
+:is(#chatPanel,#adminChatPanel,#chatbotContainer) :is(#chatMessages,#adminChatMessages){
+  min-width:0;min-height:0;overflow-y:auto;overscroll-behavior-y:contain;
+  scroll-behavior:auto;touch-action:pan-x pan-y pinch-zoom;overflow-anchor:none
+}
+:is(#chatMessages,#adminChatMessages) .hsas-scroll{
+  overscroll-behavior:contain auto;
+  touch-action:pan-x pan-y pinch-zoom
+}
+aside #chatMessages .chat-bot .hsas-scroll table{display:table;overflow:visible}
+:is(#chatPanel,#adminChatPanel,#chatbotContainer) .hsas-latest{
+  margin-inline-start:auto;flex:none;width:2.25rem;height:2.25rem;
+  color:inherit;font:600 1.35rem/1 sans-serif;border-radius:999px;background:#ffffff24
+}
+.hsas-latest[hidden]{display:none!important}
+.hsas-latest:focus-visible{outline:2px solid currentColor}

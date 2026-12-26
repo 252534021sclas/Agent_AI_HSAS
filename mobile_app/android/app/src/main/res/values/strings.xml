@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">MediCore AI</string>
+    <string name="title_activity_main">MediCore AI</string>
+    <string name="package_name">org.hsas.medicore</string>
+    <string name="custom_url_scheme">org.hsas.medicore</string>
+</resources>

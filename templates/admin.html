@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Admin Dashboard - MediCore AI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        * {
+            font-family: 'Outfit', sans-serif;
+        }
+
+        .fade-in {
+            animation: fadeIn 0.6s ease-out forwards;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .gradient-bg {
+            background: linear-gradient(135deg, #f0fdfa 0%, #f6faff 50%, #f0f4ff 100%);
+        }
+
+        .card {
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+            transition: transform 0.2s;
+        }
+
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.05);
+        }
+    </style>
+    <link rel="stylesheet" href="/static/hsas-responsive.css">
+    <script src="/static/chat-scroll.js"></script>
+    <script defer src="/static/hsas-display.js"></script>
+</head>
+
+<body class="gradient-bg min-h-screen text-gray-800">
+
+    <nav class="bg-white/80 backdrop-blur-md sticky top-0 z-50 border-b border-gray-100">
+        <div class="max-w-full mx-auto px-6 lg:px-12">
+            <div class="flex justify-between items-center h-20">
+                <div class="flex items-center space-x-3">
+                    <div
+                        class="w-10 h-10 bg-teal-600 rounded-xl flex items-center justify-center text-white font-bold text-xl">
+                        M</div>
+                    <span
+                        class="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-teal-600 to-blue-600">MediCore
+                        AI</span>
+                </div>
+                <div class="flex items-center space-x-6">
+                    <button onclick="openDoctorCreateModal()"
+                        class="px-4 py-2 bg-teal-600 text-white rounded-lg hover:bg-teal-700 transition shadow-lg shadow-teal-200 font-medium">
+                        + Add Doctor
+                    </button>
+                    <button onclick="openLabCreateModal()"
+                        class="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition shadow-lg shadow-indigo-200 font-medium">
+                        + Add Lab
+                    </button>
+                    <button onclick="openBedModal()"
+                        class="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition shadow-lg shadow-purple-200 font-medium">
+                        + Add Bed
+                    </button>
+                    <button onclick="logout()" class="text-gray-500 hover:text-red-500 font-medium transition">Sign
+                        Out</button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="max-w-full mx-auto px-6 lg:px-12 py-8">
+        <!-- Header & Stats -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8 fade-in">
+            <div class="card p-6 border-l-4 border-teal-500">
+                <p class="text-gray-500 text-sm font-medium">Total Appointments</p>
+                <div class="flex justify-between items-end">
+                    <h2 class="text-3xl font-bold" id="totalAppointments">0</h2>
+                    <span class="text-teal-600 bg-teal-50 px-2 py-1 rounded text-xs">Today</span>
+                </div>
+            </div>
+            <div class="card p-6 border-l-4 border-blue-500">
+                <p class="text-gray-500 text-sm font-medium">Active Doctors</p>
+                <div class="flex justify-between items-end">
+                    <h2 class="text-3xl font-bold" id="totalDoctors">0</h2>
+                    <span class="text-blue-600 bg-blue-50 px-2 py-1 rounded text-xs">Online</span>
+                </div>
+            </div>
+            <div class="card p-6 border-l-4 border-purple-500">
+                <p class="text-gray-500 text-sm font-medium">Bed Occupancy</p>
+                <div class="flex justify-between items-end">
+                    <h2 class="text-3xl font-bold" id="occupancyRate">0%</h2>
+                    <span class="text-purple-600 bg-purple-50 px-2 py-1 rounded text-xs">Capacity</span>
+                </div>
+            </div>
+            <div class="card p-6 border-l-4 border-rose-500">
+                <p class="text-gray-500 text-sm font-medium">Stock Alerts</p>
+                <div class="flex justify-between items-end">
+                    <h2 class="text-3xl font-bold text-rose-600" id="totalAlerts">0</h2>
+                    <span class="text-rose-600 bg-rose-50 px-2 py-1 rounded text-xs">Action Req.</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Content Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-5 gap-6 mb-8 fade-in" style="animation-delay: 0.08s;">
+            <div class="card p-5 lg:col-span-3">
+                <h3 class="text-xl font-bold mb-4 text-cyan-800">Lab Queue Overview</h3>
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+                    <div class="p-3 rounded-lg bg-amber-50 border border-amber-100"><div class="text-amber-700">Pending</div><div class="text-2xl font-semibold" id="labPending">0</div></div>
+                    <div class="p-3 rounded-lg bg-rose-50 border border-rose-100"><div class="text-rose-700">Urgent</div><div class="text-2xl font-semibold" id="labUrgent">0</div></div>
+                    <div class="p-3 rounded-lg bg-emerald-50 border border-emerald-100"><div class="text-emerald-700">Completed Today</div><div class="text-2xl font-semibold" id="labCompletedToday">0</div></div>
+                    <div class="p-3 rounded-lg bg-slate-50 border border-slate-100"><div class="text-slate-700">Delayed</div><div class="text-2xl font-semibold" id="labDelayed">0</div></div>
+                </div>
+            </div>
+            <div class="card p-5 lg:col-span-2">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-xl font-bold">Notifications</h3>
+                    <button id="adminNotifReadAll" class="px-2 py-1 rounded text-xs bg-slate-100">Mark all read</button>
+                </div>
+                <div id="adminNotifList" class="space-y-2 max-h-36 overflow-y-auto text-sm"></div>
+            </div>
+        </div>
+
+        <!-- Main Content Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8 fade-in" style="animation-delay: 0.1s;">
+
+            <!-- Activity Chart -->
+            <div class="card p-6 lg:col-span-2">
+                <h3 class="text-xl font-bold mb-4">System Activity & Login Usage</h3>
+                <div class="h-64">
+                    <canvas id="activityChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Inventory Approvals -->
+            <div class="card p-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-xl font-bold">Pending Approvals</h3>
+                    <span class="bg-amber-100 text-amber-700 px-2 py-1 rounded-full text-xs font-bold"
+                        id="pendingCount">0</span>
+                </div>
+                <div id="approvalList" class="space-y-3 overflow-y-auto h-64 pr-2">
+                    <!-- Populated by JS -->
+                    <p class="text-gray-400 text-sm text-center mt-10">No pending approvals</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Online Doctors Section -->
+        <div class="card p-6 mb-8 fade-in" style="animation-delay: 0.3s;">
+            <h3 class="text-xl font-bold mb-4 text-blue-800">Online Doctors</h3>
+            <div id="onlineDoctorsList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <!-- Populated by JS -->
+            </div>
+        </div>
+
+        <!-- Detailed Sections -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 fade-in" style="animation-delay: 0.2s;">
+            <!-- Low Stock Alerts -->
+            <div class="card p-6">
+                <h3 class="text-xl font-bold mb-4 text-rose-600">Inventory Alerts</h3>
+                <div id="criticalStockList" class="space-y-3">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+
+            <!-- Recent View-Only Appointments -->
+            <div class="card p-6">
+                <h3 class="text-xl font-bold mb-4">Recent Appointments (View Only)</h3>
+                <div id="recentAppointments" class="space-y-3">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-8 fade-in" style="animation-delay: 0.3s;">
+            <div class="card p-6">
+                <h3 class="text-xl font-bold mb-4">Manage Doctors</h3>
+                <div class="overflow-x-auto max-h-64">
+                    <table class="min-w-full text-sm">
+                        <thead class="bg-gray-100">
+                            <tr>
+                                <th class="text-left p-2">Doctor</th>
+                                <th class="text-left p-2">Department</th>
+                                <th class="text-left p-2">Specialization</th>
+                                <th class="text-left p-2">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="adminDoctorsTable"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="card p-6">
+                <h3 class="text-xl font-bold mb-4">Manage Patients</h3>
+                <div class="overflow-x-auto max-h-64">
+                    <table class="min-w-full text-sm">
+                        <thead class="bg-gray-100">
+                            <tr>
+                                <th class="text-left p-2">Patient</th>
+                                <th class="text-left p-2">Department</th>
+                                <th class="text-left p-2">Doctor</th>
+                                <th class="text-left p-2">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="adminPatientsTable"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-8 fade-in" style="animation-delay: 0.35s;">
+            <div class="card p-6">
+                <h3 class="text-xl font-bold mb-4">Lab Staff</h3>
+                <div class="overflow-x-auto max-h-64">
+                    <table class="min-w-full text-sm">
+                        <thead class="bg-gray-100">
+                            <tr>
+                                <th class="text-left p-2">Staff</th>
+                                <th class="text-left p-2">Qualification</th>
+                                <th class="text-left p-2">Shift</th>
+                            </tr>
+                        </thead>
+                        <tbody id="adminLabStaffTable"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="card p-6">
+                <h3 class="text-xl font-bold mb-4">Suppliers</h3>
+                <div class="overflow-x-auto max-h-64">
+                    <table class="min-w-full text-sm">
+                        <thead class="bg-gray-100">
+                            <tr>
+                                <th class="text-left p-2">Supplier</th>
+                                <th class="text-left p-2">Contact</th>
+                                <th class="text-left p-2">City</th>
+                            </tr>
+                        </thead>
+                        <tbody id="adminSuppliersTable"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 mt-8 fade-in" style="animation-delay: 0.4s;">
+            <div class="card p-6 lg:col-span-2">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-xl font-bold">User & Role Management</h3>
+                    <div class="flex gap-2">
+                        <input id="userSearchInput" placeholder="Search users" class="border rounded px-2 py-1 text-sm">
+                        <select id="userRoleFilter" class="border rounded px-2 py-1 text-sm">
+                            <option value="">All roles</option>
+                            <option>Administrator</option>
+                            <option>Doctor</option>
+                            <option>Patient</option>
+                            <option>Lab</option><option>Receptionist</option><option>Inventory Staff</option>
+                        </select>
+                        <button id="reloadUsersBtn" class="px-3 py-1 text-sm rounded bg-slate-700 text-white">Load</button>
+                    </div>
+                </div>
+                <div class="overflow-x-auto max-h-80">
+                    <table class="min-w-full text-sm">
+                        <thead class="bg-gray-100">
+                            <tr>
+                                <th class="text-left p-2">Username</th>
+                                <th class="text-left p-2">Full Name</th>
+                                <th class="text-left p-2">Role</th>
+                                <th class="text-left p-2">Active</th>
+                                <th class="text-left p-2">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="adminUsersTable"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="card p-6">
+                <h3 class="text-xl font-bold mb-3">Departments</h3>
+                <form id="createDepartmentForm" class="grid grid-cols-2 gap-2 text-sm mb-3">
+                    <input name="department_code" placeholder="Code" class="border rounded px-2 py-1" required>
+                    <input name="name" placeholder="Name" class="border rounded px-2 py-1" required>
+                    <input name="floor" placeholder="Floor" class="border rounded px-2 py-1">
+                    <input name="extension" placeholder="Extension" class="border rounded px-2 py-1">
+                    <button class="col-span-2 bg-teal-600 text-white rounded py-2">Add Department</button>
+                </form>
+                <div id="departmentsList" class="space-y-2 text-sm max-h-56 overflow-y-auto"></div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-8 fade-in" style="animation-delay: 0.45s;">
+            <div class="card p-6">
+                <h3 class="text-xl font-bold mb-3">Appointment Control</h3>
+                <div class="grid grid-cols-2 gap-2 mb-3 text-sm">
+                    <input id="adminApptDoctor" placeholder="Doctor" class="border rounded px-2 py-1">
+                    <input id="adminApptPatient" placeholder="Patient" class="border rounded px-2 py-1">
+                    <input id="adminApptDate" type="date" class="border rounded px-2 py-1">
+                    <select id="adminApptStatus" class="border rounded px-2 py-1">
+                        <option value="">All Status</option>
+                        <option>Booked</option>
+                        <option>Completed</option>
+                        <option>Cancelled</option>
+                        <option>Rescheduled</option>
+                    </select>
+                    <button id="loadAdminApptBtn" class="col-span-2 bg-blue-600 text-white rounded py-2">Load Appointments</button>
+                </div>
+                <div class="overflow-x-auto max-h-72">
+                    <table class="min-w-full text-sm">
+                        <thead class="bg-gray-100">
+                            <tr>
+                                <th class="text-left p-2">Patient</th>
+                                <th class="text-left p-2">Doctor</th>
+                                <th class="text-left p-2">Date/Time</th>
+                                <th class="text-left p-2">Status</th>
+                                <th class="text-left p-2">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="adminAppointmentsTable"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="card p-6">
+                <h3 class="text-xl font-bold mb-3">System Activity Logs</h3>
+                <div id="adminActivityLogs" class="space-y-2 text-sm max-h-80 overflow-y-auto"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Create Doctor Modal -->
+    <div id="doctorModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-2xl p-8 w-full max-w-md shadow-2xl">
+            <h2 class="text-2xl font-bold mb-6">Add New Doctor</h2>
+            <form id="createDoctorForm" class="space-y-4">
+                <input type="text" name="full_name" placeholder="Full Name (e.g. Dr. Rajesh Kumar)"
+                    class="w-full p-3 border rounded-lg" required>
+                <input type="text" name="department" placeholder="Department" class="w-full p-3 border rounded-lg"
+                    required>
+                <input type="email" name="email" placeholder="Email" class="w-full p-3 border rounded-lg" required>
+                <input type="text" name="username" placeholder="Username" class="w-full p-3 border rounded-lg" required>
+                <input type="password" name="password" placeholder="Password" class="w-full p-3 border rounded-lg"
+                    required>
+                <input type="text" name="license_number" placeholder="License Number"
+                    class="w-full p-3 border rounded-lg" required>
+                <input type="text" name="specialization" placeholder="Specialization"
+                    class="w-full p-3 border rounded-lg" required>
+
+                <div class="flex gap-3 pt-4">
+                    <button type="button" onclick="closeDoctorModal()"
+                        class="flex-1 py-3 text-gray-600 bg-gray-100 rounded-lg hover:bg-gray-200 font-medium">Cancel</button>
+                    <button type="submit"
+                        class="flex-1 py-3 bg-teal-600 text-white rounded-lg hover:bg-teal-700 font-medium font-bold shadow-lg shadow-teal-200">Create
+                        Account</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Create Lab Modal -->
+    <div id="labModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-2xl p-8 w-full max-w-md shadow-2xl">
+            <h2 class="text-2xl font-bold mb-6">Add Lab Account</h2>
+            <form id="createLabForm" class="space-y-4">
+                <input type="text" name="full_name" placeholder="Staff Name (e.g. Rahul Verma)"
+                    class="w-full p-3 border rounded-lg" required>
+                <input type="email" name="email" placeholder="Email" class="w-full p-3 border rounded-lg" required>
+                <input type="text" name="username" placeholder="Username" class="w-full p-3 border rounded-lg" required>
+                <input type="password" name="password" placeholder="Password" class="w-full p-3 border rounded-lg"
+                    required>
+
+                <div class="flex gap-3 pt-4">
+                    <button type="button" onclick="closeLabModal()"
+                        class="flex-1 py-3 text-gray-600 bg-gray-100 rounded-lg hover:bg-gray-200 font-medium">Cancel</button>
+                    <button type="submit"
+                        class="flex-1 py-3 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 font-medium font-bold shadow-lg shadow-indigo-200">Create
+                        Lab</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Add Bed Modal -->
+    <div id="bedModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-2xl p-8 w-full max-w-sm shadow-2xl">
+            <h2 class="text-2xl font-bold mb-6">Add New Bed</h2>
+            <form id="createBedForm" class="space-y-4">
+                <input type="text" name="bed_number" placeholder="Bed Number (e.g. ICU-06)"
+                    class="w-full p-3 border rounded-lg" required>
+                <select name="ward_name" class="w-full p-3 border rounded-lg" required>
+                    <option value="" disabled selected>Select Ward</option>
+                    <option value="General Ward">General Ward</option>
+                    <option value="ICU">ICU</option>
+                    <option value="Private Ward">Private Ward</option>
+                </select>
+                <div class="flex gap-3 pt-4">
+                    <button type="button" onclick="closeBedModal()"
+                        class="flex-1 py-3 text-gray-600 bg-gray-100 rounded-lg hover:bg-gray-200 font-medium">Cancel</button>
+                    <button type="submit"
+                        class="flex-1 py-3 bg-purple-600 text-white rounded-lg hover:bg-purple-700 font-medium font-bold shadow-lg shadow-purple-200">Add
+                        Bed</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="fixed bottom-6 right-6 z-[9999]">
+        <button id="adminChatToggle"
+            class="w-14 h-14 bg-teal-600 text-white rounded-full shadow-xl hover:bg-teal-700 transition-all flex items-center justify-center">
+            <i class="fas fa-comments"></i>
+        </button>
+    </div>
+
+    <div id="adminChatPanel"
+        class="hidden fixed bottom-24 right-6 w-96 bg-white rounded-2xl shadow-2xl z-[9998] border border-slate-200">
+        <div class="bg-gradient-to-r from-teal-600 to-emerald-600 text-white p-3 rounded-t-2xl flex items-center justify-between">
+            <div class="font-medium">Admin Assistant</div>
+            <button id="adminChatClose" class="text-white/90 hover:text-white"><i class="fas fa-times"></i></button>
+        </div>
+        <div id="adminChatMessages" class="h-80 max-h-[60vh] overflow-y-auto overflow-x-hidden p-3 space-y-2 bg-slate-50 break-words">
+        </div>
+        <div class="p-3 border-t border-slate-200">
+            <div id="adminChatQuickRow" class="flex flex-wrap gap-2 mb-3 max-h-24 overflow-y-auto"></div>
+            <div class="flex gap-2">
+            <input id="adminChatInput" type="text" placeholder="Type admin query..."
+                class="flex-1 px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm">
+            <button id="adminChatSend" class="px-4 py-2 bg-teal-600 text-white rounded-lg hover:bg-teal-700">Send</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Chart Initialization
+        const ctx = document.getElementById('activityChart').getContext('2d');
+        const activityChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+                datasets: [{
+                    label: 'System Logins',
+                    data: [65, 59, 80, 81, 56, 55, 40], // Mock data as requested
+                    borderColor: '#0d9488', // Teal-600
+                    backgroundColor: 'rgba(13, 148, 136, 0.1)',
+                    tension: 0.4,
+                    fill: true
+                }, {
+                    label: 'Appointments',
+                    data: [28, 48, 40, 19, 86, 27, 90],
+                    borderColor: '#3b82f6', // Blue-500
+                    tension: 0.4,
+                    borderDash: [5, 5]
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { position: 'top' } },
+                scales: { y: { beginAtZero: true, grid: { borderDash: [2, 2] } } }
+            }
+        });
+
+        async function loadDashboard() {
+            try {
+                // Fetch Data
+                const [apptRes, invRes, statsRes, flowRes, labRes, inventoryAlertsRes] = await Promise.all([
+                    fetch('/api/appointments'),
+                    fetch('/api/inventory'),
+                    fetch('/api/appointments/stats'),
+                    fetch('/api/patient-flow/stats'),
+                    fetch('/api/admin/lab-overview'),
+                    fetch('/api/inventory/alerts')
+                ]);
+
+                // Fallback for missing endpoints or simple mocks
+                const appointments = await apptRes.json();
+                const inventory = await invRes.json();
+                const flowStats = await flowRes.json();
+                const labOverview = await labRes.json();
+                const inventoryAlertsPayload = await inventoryAlertsRes.json();
+                const alerts = Array.isArray(inventoryAlertsPayload?.data) ? inventoryAlertsPayload.data : [];
+
+                // Update Top Stats
+                document.getElementById('totalAppointments').innerText = appointments.length;
+
+                // Bed Occupancy
+                const occupancy = flowStats.total_beds > 0 ? Math.round((flowStats.occupied / flowStats.total_beds) * 100) : 0;
+                document.getElementById('occupancyRate').innerText = occupancy + '%';
+                document.getElementById('labPending').innerText = labOverview.pending_tests || 0;
+                document.getElementById('labUrgent').innerText = labOverview.urgent_tests || 0;
+                document.getElementById('labCompletedToday').innerText = labOverview.completed_today || 0;
+                document.getElementById('labDelayed').innerText = labOverview.delayed_reports || 0;
+
+                // Inventory Approvals
+                const approvals = inventory.filter(i => i.ai_prediction && i.ai_prediction.includes('Approval Needed'));
+                document.getElementById('pendingCount').innerText = approvals.length;
+
+                const approvalList = document.getElementById('approvalList');
+                if (approvals.length === 0) {
+                    approvalList.innerHTML = '<p class="text-gray-400 text-sm text-center mt-10">No pending approvals</p>';
+                } else {
+                    approvalList.innerHTML = approvals.map(item => `
+                        <div class="bg-amber-50 border border-amber-200 p-3 rounded-lg flex justify-between items-center">
+                            <div>
+                                <p class="font-bold text-gray-800">${item.item_name}</p>
+                                <p class="text-xs text-amber-800">${item.ai_prediction}</p>
+                            </div>
+                            <button onclick="approveStock(${item.id})" class="bg-amber-500 text-white px-3 py-1 rounded text-sm hover:bg-amber-600 shadow-sm">Approve</button>
+                        </div>
+                    `).join('');
+                }
+
+                // Critical stock alerts from shared backend rule (stock_level <= reorder_level)
+                document.getElementById('totalAlerts').innerText = alerts.length;
+
+                const criticalList = document.getElementById('criticalStockList');
+                if (alerts.length === 0) {
+                    criticalList.innerHTML = '<p class="text-gray-400 text-sm text-center mt-4">No critical stock alerts.</p>';
+                } else {
+                    criticalList.innerHTML = alerts.map(item => `
+                        <div class="flex justify-between items-center p-3 bg-rose-50 border-rose-100 rounded-lg border">
+                            <span class="font-medium text-rose-900">${item.item_name}</span>
+                            <span class="text-xs bg-rose-200 text-rose-800 px-2 py-1 rounded">Critical: ${item.stock_level} / ${item.reorder_level}</span>
+                        </div>
+                    `).join('');
+                }
+
+                // Recent Appointments
+                const recentList = document.getElementById('recentAppointments');
+                recentList.innerHTML = appointments.slice(0, 5).map(apt => `
+                    <div class="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
+                        <div>
+                            <p class="font-semibold text-gray-800">${apt.patient_name}</p>
+                            <p class="text-xs text-gray-500">${apt.doctor_name} • ${apt.appointment_date}</p>
+                        </div>
+                        <span class="text-xs px-2 py-1 bg-gray-200 rounded text-gray-600">${apt.status}</span>
+                    </div>
+                `).join('');
+
+            } catch (e) {
+                console.error("Dashboard Load Error", e);
+            }
+        }
+
+        async function approveStock(id) {
+            const res = await fetch('/api/inventory/approve', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ item_id: id })
+            });
+            const data = await res.json();
+            if (data.success) {
+                // alert(data.message);
+                loadDashboard(); // Refresh
+            }
+        }
+
+        function openDoctorCreateModal() { document.getElementById('doctorModal').style.display = 'flex'; }
+        function closeDoctorModal() { document.getElementById('doctorModal').style.display = 'none'; }
+
+        function openLabCreateModal() { document.getElementById('labModal').style.display = 'flex'; }
+        function closeLabModal() { document.getElementById('labModal').style.display = 'none'; }
+
+        document.getElementById('createDoctorForm').onsubmit = async (e) => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const data = Object.fromEntries(formData.entries());
+
+            const res = await fetch('/api/admin/create-doctor', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            const result = await res.json();
+            if (result.success) {
+                alert('Doctor Created Successfully');
+                closeDoctorModal();
+            } else {
+                alert('Error: ' + result.message);
+            }
+        }
+
+        document.getElementById('createLabForm').onsubmit = async (e) => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const data = Object.fromEntries(formData.entries());
+
+            const res = await fetch('/api/admin/create-lab', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            const result = await res.json();
+            if (result.success) {
+                alert('Lab Account Created Successfully');
+                closeLabModal();
+            } else {
+                alert('Error: ' + result.message);
+            }
+        }
+
+
+        async function loadOnlineDoctors() {
+            const res = await fetch('/api/admin/online-doctors');
+            const doctors = await res.json();
+            const list = document.getElementById('onlineDoctorsList');
+            if (doctors.length === 0) {
+                list.innerHTML = '<p class="text-gray-500 col-span-4 text-center">No doctors currently online.</p>';
+                document.getElementById('totalDoctors').innerText = 0;
+                return;
+            }
+            list.innerHTML = doctors.map(doc => `
+                <div class="flex items-center space-x-3 p-3 bg-blue-50 rounded-lg border border-blue-100 shadow-sm">
+                    <div class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
+                    <div>
+                        <p class="font-bold text-gray-800 text-sm">${doc.name}</p>
+                        <p class="text-xs text-blue-600">${doc.department}</p>
+                    </div>
+                </div>
+             `).join('');
+            document.getElementById('totalDoctors').innerText = doctors.length;
+        }
+
+        document.getElementById('createBedForm').onsubmit = async (e) => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const data = Object.fromEntries(formData.entries());
+
+            const res = await fetch('/api/admin/add-bed', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            const result = await res.json();
+            if (result.success) {
+                alert('Bed Added Successfully');
+                closeBedModal();
+                loadDashboard();
+            } else {
+                alert('Error: ' + result.message);
+            }
+        }
+
+        function openBedModal() { document.getElementById('bedModal').style.display = 'flex'; }
+        function closeBedModal() { document.getElementById('bedModal').style.display = 'none'; }
+
+        function logout() { window.location.href = '/logout'; }
+
+        const adminChatToggle = document.getElementById('adminChatToggle');
+        const adminChatPanel = document.getElementById('adminChatPanel');
+        const adminChatClose = document.getElementById('adminChatClose');
+        const adminChatMessages = document.getElementById('adminChatMessages');
+        const adminChatInput = document.getElementById('adminChatInput');
+        const adminChatSend = document.getElementById('adminChatSend');
+
+        adminChatToggle.addEventListener('click', () => adminChatPanel.classList.toggle('hidden'));
+        adminChatClose.addEventListener('click', () => adminChatPanel.classList.add('hidden'));
+
+        async function loadAdminNotifications() {
+            const data = await fetch('/api/notifications').then(r => r.json());
+            const rows = data.notifications || [];
+            document.getElementById('adminNotifList').innerHTML = rows.slice(0, 8).map(n => `
+                <div class="border rounded-lg p-2 ${n.is_read ? 'bg-white' : 'bg-teal-50'}">
+                    <div class="font-medium">${n.title}</div>
+                    <div class="text-slate-600">${n.message}</div>
+                </div>
+            `).join('') || '<div class="text-gray-500">No notifications.</div>';
+        }
+
+        document.getElementById('adminNotifReadAll').addEventListener('click', async () => {
+            await fetch('/api/notifications/read-all', { method: 'POST' });
+            await loadAdminNotifications();
+        });
+
+        async function loadManagementTables() {
+            try {
+                const [docs, patients, labStaff, suppliers] = await Promise.all([
+                    fetch('/api/admin/doctors').then(r => r.json()),
+                    fetch('/api/admin/patients').then(r => r.json()),
+                    fetch('/api/admin/lab-staff').then(r => r.json()),
+                    fetch('/api/admin/suppliers').then(r => r.json())
+                ]);
+
+                document.getElementById('adminDoctorsTable').innerHTML = docs.slice(0, 80).map(d => `
+                    <tr class="border-b border-gray-100">
+                        <td class="p-2">${d.full_name}</td>
+                        <td class="p-2">${d.department}</td>
+                        <td class="p-2">${d.specialization}</td>
+                        <td class="p-2">${d.availability_status}</td>
+                    </tr>
+                `).join('') || '<tr><td class="p-2 text-gray-500" colspan="4">No doctors found.</td></tr>';
+
+                document.getElementById('adminPatientsTable').innerHTML = patients.slice(0, 120).map(p => `
+                    <tr class="border-b border-gray-100">
+                        <td class="p-2">${p.full_name}</td>
+                        <td class="p-2">${p.department_name || '-'}</td>
+                        <td class="p-2">${p.doctor_name || '-'}</td>
+                        <td class="p-2">${p.status}</td>
+                    </tr>
+                `).join('') || '<tr><td class="p-2 text-gray-500" colspan="4">No patients found.</td></tr>';
+
+                document.getElementById('adminLabStaffTable').innerHTML = labStaff.map(s => `
+                    <tr class="border-b border-gray-100">
+                        <td class="p-2">${s.full_name}</td>
+                        <td class="p-2">${s.qualification}</td>
+                        <td class="p-2">${s.shift_start} - ${s.shift_end}</td>
+                    </tr>
+                `).join('') || '<tr><td class="p-2 text-gray-500" colspan="3">No lab staff found.</td></tr>';
+
+                document.getElementById('adminSuppliersTable').innerHTML = suppliers.map(s => `
+                    <tr class="border-b border-gray-100">
+                        <td class="p-2">${s.supplier_name}</td>
+                        <td class="p-2">${s.contact_person} (${s.phone})</td>
+                        <td class="p-2">${s.city || '-'}</td>
+                    </tr>
+                `).join('') || '<tr><td class="p-2 text-gray-500" colspan="3">No suppliers found.</td></tr>';
+            } catch (e) {
+                console.error('Failed loading management tables', e);
+            }
+        }
+
+        async function loadAdminAnalytics() {
+            try {
+                const data = await fetch('/api/admin/analytics').then(r => r.json());
+                const logs = data.activity_logs || [];
+                document.getElementById('adminActivityLogs').innerHTML = logs.map(l => `
+                    <div class="p-2 border rounded-lg bg-slate-50">
+                        <div class="font-medium">${l.action_type}</div>
+                        <div class="text-xs text-slate-600">${l.target_table || '-'} #${l.target_id || '-'}</div>
+                        <div class="text-xs text-slate-500">${l.details || '-'}</div>
+                        <div class="text-[11px] text-slate-400">${l.created_at || ''}</div>
+                    </div>
+                `).join('') || '<div class="text-gray-500">No activity logs.</div>';
+            } catch (e) {
+                console.error('Failed loading analytics logs', e);
+            }
+        }
+
+        async function loadUsers() {
+            try {
+                const q = document.getElementById('userSearchInput').value.trim();
+                const role = document.getElementById('userRoleFilter').value;
+                const params = new URLSearchParams();
+                if (q) params.set('q', q);
+                if (role) params.set('role', role);
+                const data = await fetch('/api/admin/users?' + params.toString()).then(r => r.json());
+                const rows = data.users || [];
+                document.getElementById('adminUsersTable').innerHTML = rows.map(u => `
+                    <tr class="border-b border-gray-100">
+                        <td class="p-2">${u.username}</td>
+                        <td class="p-2">${u.full_name}</td>
+                        <td class="p-2">
+                            <select onchange="updateUserRole(${u.id}, this.value)" class="border rounded px-1 py-0.5 text-xs">
+                                ${['Administrator','Doctor','Patient','Lab','Receptionist','Inventory Staff'].map(r => `<option ${u.role===r?'selected':''}>${r}</option>`).join('')}
+                            </select>
+                        </td>
+                        <td class="p-2">${u.is_active ? 'Yes' : 'No'}</td>
+                        <td class="p-2 flex gap-1">
+                            <button onclick="toggleUser(${u.id}, ${u.is_active ? 0 : 1})" class="px-2 py-1 text-xs rounded ${u.is_active ? 'bg-amber-100' : 'bg-emerald-100'}">${u.is_active ? 'Deactivate' : 'Activate'}</button>
+                        </td>
+                    </tr>
+                `).join('') || '<tr><td class="p-2 text-gray-500" colspan="5">No users found.</td></tr>';
+            } catch (e) {
+                console.error('Failed loading users', e);
+            }
+        }
+
+        async function toggleUser(userId, isActive) {
+            const res = await fetch(`/api/admin/users/${userId}/status`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ is_active: isActive })
+            });
+            const data = await res.json();
+            alert(data.message || 'Updated');
+            await loadUsers();
+            await loadAdminAnalytics();
+        }
+
+        async function updateUserRole(userId, role) {
+            const res = await fetch(`/api/admin/users/${userId}/role`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ role })
+            });
+            const data = await res.json();
+            if (!data.success) alert(data.message || 'Failed to update role');
+            await loadUsers();
+            await loadAdminAnalytics();
+        }
+
+        async function loadDepartments() {
+            try {
+                const data = await fetch('/api/admin/departments').then(r => r.json());
+                const rows = data.departments || [];
+                document.getElementById('departmentsList').innerHTML = rows.map(d => `
+                    <div class="border rounded-lg p-2 bg-slate-50">
+                        <div class="font-medium">${d.name} (${d.department_code})</div>
+                        <div class="text-xs text-slate-600">Doctors: ${d.doctor_count} | Patients: ${d.patient_count} | Floor: ${d.floor || '-'} | Ext: ${d.extension || '-'}</div>
+                    </div>
+                `).join('') || '<div class="text-gray-500">No departments found.</div>';
+            } catch (e) {
+                console.error('Failed loading departments', e);
+            }
+        }
+
+        document.getElementById('createDepartmentForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const payload = Object.fromEntries(formData.entries());
+            const res = await fetch('/api/admin/departments', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            alert(data.message || 'Processed');
+            if (data.success) e.target.reset();
+            await loadDepartments();
+            await loadAdminAnalytics();
+        });
+
+        async function loadAdminAppointments() {
+            try {
+                const params = new URLSearchParams();
+                const doctor = document.getElementById('adminApptDoctor').value.trim();
+                const patient = document.getElementById('adminApptPatient').value.trim();
+                const date = document.getElementById('adminApptDate').value;
+                const status = document.getElementById('adminApptStatus').value;
+                if (doctor) params.set('doctor', doctor);
+                if (patient) params.set('patient', patient);
+                if (date) params.set('date', date);
+                if (status) params.set('status', status);
+                const data = await fetch('/api/admin/appointments?' + params.toString()).then(r => r.json());
+                const rows = data.appointments || [];
+                document.getElementById('adminAppointmentsTable').innerHTML = rows.slice(0, 120).map(a => `
+                    <tr class="border-b border-gray-100">
+                        <td class="p-2">${a.patient_name}</td>
+                        <td class="p-2">${a.doctor_name}</td>
+                        <td class="p-2">${a.appointment_date} ${a.appointment_time}</td>
+                        <td class="p-2">${a.status}</td>
+                        <td class="p-2">
+                            <select onchange="updateAppointmentStatus(${a.id}, this.value)" class="border rounded px-1 py-0.5 text-xs">
+                                ${['Booked','Completed','Cancelled','Rescheduled','No-Show'].map(s => `<option ${a.status===s?'selected':''}>${s}</option>`).join('')}
+                            </select>
+                        </td>
+                    </tr>
+                `).join('') || '<tr><td class="p-2 text-gray-500" colspan="5">No appointments found.</td></tr>';
+            } catch (e) {
+                console.error('Failed loading admin appointments', e);
+            }
+        }
+
+        async function updateAppointmentStatus(id, status) {
+            const res = await fetch(`/api/admin/appointments/${id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ status })
+            });
+            const data = await res.json();
+            if (!data.success) alert(data.message || 'Failed to update appointment');
+            await loadAdminAppointments();
+            await loadDashboard();
+            await loadAdminAnalytics();
+        }
+
+        // Initial Load
+        loadDashboard();
+        loadOnlineDoctors();
+        loadManagementTables();
+        loadAdminNotifications();
+        loadAdminAnalytics();
+        loadUsers();
+        loadDepartments();
+        loadAdminAppointments();
+        document.getElementById('reloadUsersBtn').addEventListener('click', loadUsers);
+        document.getElementById('loadAdminApptBtn').addEventListener('click', loadAdminAppointments);
+
+        // Polling for updates
+        setInterval(() => {
+            loadDashboard();
+            loadOnlineDoctors();
+            loadManagementTables();
+            loadAdminNotifications();
+            loadAdminAnalytics();
+            loadUsers();
+            loadDepartments();
+            loadAdminAppointments();
+        }, 10000); 
+    </script>
+    <script src="{{ url_for('static', filename='role_chat_widget.js') }}"></script>
+    <script>
+        initRoleChatWidget({
+            role: 'admin',
+            endpoint: '/chat/admin',
+            messages: '#adminChatMessages',
+            input: '#adminChatInput',
+            send: '#adminChatSend',
+            quickContainer: '#adminChatQuickRow',
+            quickActions: [
+                { label: 'Today Appointments', prompt: 'show all appointments today' },
+                { label: 'Manage Doctors', prompt: 'manage doctors' },
+                { label: 'Manage Patients', prompt: 'manage patients' },
+                { label: 'Departments', prompt: 'view all departments' },
+                { label: 'Bed Availability', prompt: 'show bed availability' },
+                { label: 'Lab Reports', prompt: 'show lab reports' },
+                { label: 'Inventory Status', prompt: 'show inventory status' },
+                { label: 'Low Stock Alerts', prompt: 'show low stock alerts' },
+                { label: 'Add User', prompt: 'add user' },
+                { label: 'System Reports', prompt: 'show system reports' },
+                { label: 'Notifications', prompt: 'show my notifications' },
+                { label: 'Audit Logs', prompt: 'show audit logs' },
+                { label: 'Appointment Agent', prompt: 'Show appointment agent execution history' },
+                { label: 'Demand forecast', prompt: 'Show appointment demand predictions' }
+            ],
+            welcome: 'Admin assistant ready. Ask for user management, appointments, doctors, departments, beds, lab reports, inventory, or system actions.',
+            onUpdated: async function () {
+                await loadDashboard();
+                await loadManagementTables();
+                await loadAdminNotifications();
+                await loadAdminAnalytics();
+                await loadUsers();
+                await loadDepartments();
+                await loadAdminAppointments();
+            }
+        });
+    </script>
+</body>
+
+</html>

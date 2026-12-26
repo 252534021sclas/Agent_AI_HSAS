@@ -1,0 +1,14 @@
+{
+  "appId": "org.hsas.medicore",
+  "appName": "MediCore AI",
+  "webDir": "www",
+  "backgroundColor": "#083556",
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 650,
+      "backgroundColor": "#083556ff",
+      "showSpinner": false
+    }
+  },
+  "loggingBehavior": "none"
+}

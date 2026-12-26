@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Patient Flow & Bed Management - MediCore AI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .fade-in {
+            animation: fadeIn 0.6s ease-out forwards;
+        }
+        
+        .gradient-bg {
+            background: linear-gradient(135deg, #E8F5E9 0%, #F1F8E9 50%, #E3F2FD 100%);
+        }
+        
+        .chatbot-container {
+            transition: all 0.3s ease;
+        }
+        
+        .chatbot-hidden {
+            transform: translateY(100%);
+            opacity: 0;
+        }
+        
+        .chatbot-visible {
+            transform: translateY(0);
+            opacity: 1;
+        }
+    </style>
+    <link rel="stylesheet" href="/static/hsas-responsive.css">
+    <script src="/static/chat-scroll.js"></script>
+    <script defer src="/static/hsas-display.js"></script>
+</head>
+<body class="gradient-bg min-h-screen">
+    
+    <nav class="bg-white shadow-md sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 bg-gradient-to-br from-teal-400 to-cyan-500 rounded-lg flex items-center justify-center">
+                        <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                        </svg>
+                    </div>
+                    <span class="text-2xl font-bold bg-gradient-to-r from-teal-600 to-cyan-600 bg-clip-text text-transparent">MediCore AI</span>
+                </div>
+                
+                <div class="flex items-center space-x-6">
+                    <a href="{{ '/appointment' if role=='Receptionist' else home_path }}" class="px-4 py-2 rounded-lg text-gray-700 hover:bg-teal-50 hover:text-teal-600 font-medium transition-colors">
+                        {{ 'Appointments' if role=='Receptionist' else 'Dashboard' }}
+                    </a>
+                    <button onclick="logout()" class="px-4 py-2 bg-gradient-to-r from-rose-400 to-pink-400 text-white rounded-lg hover:from-rose-500 hover:to-pink-500 transition-all">
+                        Sign Out
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        
+        <div class="fade-in mb-8">
+            <h1 class="text-4xl font-bold text-gray-800 mb-2">Patient Flow & Bed Management</h1>
+            <p class="text-lg text-gray-600">Real-time ward occupancy and AI allocation suggestions</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8 fade-in">
+            <div class="bg-white rounded-xl shadow-lg p-6 border border-teal-100">
+                <div class="flex items-center justify-between mb-2">
+                    <svg class="w-8 h-8 text-teal-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path>
+                    </svg>
+                    <span class="text-3xl font-bold text-teal-700" id="totalBeds">0</span>
+                </div>
+                <p class="text-sm font-medium text-gray-700">Total Beds</p>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-lg p-6 border border-emerald-100">
+                <div class="flex items-center justify-between mb-2">
+                    <svg class="w-8 h-8 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                    </svg>
+                    <span class="text-3xl font-bold text-emerald-700" id="available">0</span>
+                </div>
+                <p class="text-sm font-medium text-gray-700">Available</p>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-lg p-6 border border-rose-100">
+                <div class="flex items-center justify-between mb-2">
+                    <svg class="w-8 h-8 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path>
+                    </svg>
+                    <span class="text-3xl font-bold text-rose-700" id="occupied">0</span>
+                </div>
+                <p class="text-sm font-medium text-gray-700">Occupied</p>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-lg p-6 border border-amber-100">
+                <div class="flex items-center justify-between mb-2">
+                    <svg class="w-8 h-8 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                    </svg>
+                    <span class="text-3xl font-bold text-amber-700" id="maintenance">0</span>
+                </div>
+                <p class="text-sm font-medium text-gray-700">Maintenance</p>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8 fade-in">
+            <div class="bg-white rounded-xl shadow-lg p-5 border border-cyan-100">
+                <h3 class="font-semibold text-gray-800 mb-3">Flow Summary</h3>
+                <div id="flowSummary" class="space-y-2 text-sm text-gray-700"></div>
+            </div>
+            <div class="bg-white rounded-xl shadow-lg p-5 border border-amber-100">
+                <h3 class="font-semibold text-gray-800 mb-3">Active Alerts</h3>
+                <div id="alertsPanel" class="space-y-2 max-h-44 overflow-y-auto"></div>
+            </div>
+            <div class="bg-white rounded-xl shadow-lg p-5 border border-emerald-100">
+                <h3 class="font-semibold text-gray-800 mb-3">Register Walk-in</h3>
+                <div class="grid grid-cols-2 gap-2 text-sm">
+                    <input id="regName" class="col-span-2 border rounded px-2 py-1" placeholder="Patient name">
+                    <input id="regAge" type="number" class="border rounded px-2 py-1" placeholder="Age">
+                    <input id="regGender" class="border rounded px-2 py-1" placeholder="Gender">
+                    <input id="regSymptoms" class="col-span-2 border rounded px-2 py-1" placeholder="Symptoms">
+                    <input id="regDepartment" class="border rounded px-2 py-1" placeholder="Department">
+                    <select id="regPriority" class="border rounded px-2 py-1"><option>Normal</option><option>Urgent</option></select>
+                    <button id="registerWalkInBtn" class="col-span-2 bg-teal-600 text-white rounded px-3 py-2">Register Patient</button>
+                    <div id="registerMsg" class="col-span-2 text-xs"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-6 mb-8 fade-in">
+            <div class="bg-white rounded-xl shadow-lg p-5 border border-slate-100">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="font-semibold text-gray-800">Department Queue Board</h3>
+                    <div class="flex gap-2">
+                        <input id="queueDepartment" class="border rounded px-2 py-1 text-sm" placeholder="Department">
+                        <button id="callNextBtn" class="bg-cyan-600 text-white rounded px-3 py-1 text-sm">Call Next</button>
+                    </div>
+                </div>
+                <div class="overflow-auto max-h-80">
+                    <table class="min-w-full text-sm">
+                        <thead class="bg-slate-100">
+                            <tr><th class="text-left p-2">Token</th><th class="text-left p-2">Patient</th><th class="text-left p-2">Department</th><th class="text-left p-2">Type</th><th class="text-left p-2">Status</th><th class="text-left p-2">Wait</th></tr>
+                        </thead>
+                        <tbody id="queueTable"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="bg-white rounded-xl shadow-lg p-5 border border-slate-100">
+                <h3 class="font-semibold text-gray-800 mb-3">Live Patient Movement</h3>
+                <div class="flex gap-2 mb-2">
+                    <input id="entrySearch" class="border rounded px-2 py-1 text-sm flex-1" placeholder="Search by token/patient">
+                    <input id="entryDepartment" class="border rounded px-2 py-1 text-sm w-40" placeholder="Department">
+                    <button id="filterEntriesBtn" class="bg-slate-700 text-white rounded px-3 py-1 text-sm">Filter</button>
+                </div>
+                <div class="overflow-auto max-h-80">
+                    <table class="min-w-full text-sm">
+                        <thead class="bg-slate-100">
+                            <tr><th class="text-left p-2">Token</th><th class="text-left p-2">Patient</th><th class="text-left p-2">Stage</th><th class="text-left p-2">Location</th><th class="text-left p-2">Department</th><th class="text-left p-2">Action</th></tr>
+                        </thead>
+                        <tbody id="entriesTable"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-xl shadow-lg p-5 border border-slate-100 mb-8 fade-in">
+            <h3 class="font-semibold text-gray-800 mb-3">Patient Timeline</h3>
+            <div class="flex gap-2 mb-2">
+                <input id="timelineToken" class="border rounded px-2 py-1 text-sm w-52" placeholder="Token (PF001)">
+                <button id="loadTimelineBtn" class="bg-indigo-600 text-white rounded px-3 py-1 text-sm">Load Timeline</button>
+            </div>
+            <div id="timelinePanel" class="text-sm space-y-2 max-h-48 overflow-auto"></div>
+        </div>
+
+        <div id="wardsContainer" class="space-y-6 fade-in"></div>
+    </div>
+
+    <div class="fixed bottom-6 right-6 z-[9999]">
+        <button 
+            id="chatbotToggle" 
+            class="w-16 h-16 bg-gradient-to-r from-teal-400 to-cyan-500 text-white rounded-full shadow-2xl hover:shadow-3xl transition-all flex items-center justify-center hover:scale-110 cursor-pointer"
+        >
+            <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"></path>
+            </svg>
+        </button>
+    </div>
+
+    <div id="chatbotContainer" class="chatbot-container chatbot-hidden fixed bottom-24 right-6 w-96 bg-white rounded-2xl shadow-2xl z-[9998] border border-gray-200">
+        <div class="bg-gradient-to-r from-teal-500 to-cyan-600 text-white p-4 rounded-t-2xl flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"></path>
+                </svg>
+                <span class="font-semibold">AI Assistant</span>
+            </div>
+            <button id="closeChatbot" class="hover:bg-white hover:bg-opacity-20 rounded-lg p-1 transition-colors">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                </svg>
+            </button>
+        </div>
+
+        <div id="chatMessages" class="h-96 overflow-y-auto p-4 space-y-4">
+            <div class="flex items-start space-x-2">
+                <div class="w-8 h-8 bg-teal-500 rounded-full flex items-center justify-center flex-shrink-0">
+                    <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"></path>
+                    </svg>
+                </div>
+                <div class="bg-teal-50 rounded-lg p-3 max-w-xs">
+                    <p class="text-sm text-gray-800">Hello! I'm your Patient Flow Assistant. Ask me about bed availability, ward occupancy, or patient allocation.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="p-4 border-t border-gray-200">
+            <div class="flex space-x-2">
+                <input 
+                    type="text" 
+                    id="chatInput" 
+                    placeholder="Type your message..." 
+                    class="flex-1 px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-teal-500 focus:outline-none"
+                >
+                <button 
+                    id="sendMessage" 
+                    class="px-4 py-2 bg-gradient-to-r from-teal-400 to-cyan-500 text-white rounded-lg hover:from-teal-500 hover:to-cyan-600 transition-all"
+                >
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function logout() {
+            if (confirm('Are you sure you want to sign out?')) {
+                window.location.href = '/logout';
+            }
+        }
+
+        async function pfApi(url, opts = {}) {
+            const res = await fetch(url, opts);
+            return res.json();
+        }
+
+        function stageBadge(stage) {
+            const s = String(stage || '').toLowerCase();
+            if (s.includes('emergency') || s.includes('critical')) return 'bg-rose-100 text-rose-700';
+            if (s.includes('waiting')) return 'bg-amber-100 text-amber-700';
+            if (s.includes('consult')) return 'bg-cyan-100 text-cyan-700';
+            if (s.includes('lab')) return 'bg-violet-100 text-violet-700';
+            if (s.includes('admit')) return 'bg-indigo-100 text-indigo-700';
+            if (s.includes('discharg') || s.includes('completed')) return 'bg-emerald-100 text-emerald-700';
+            return 'bg-slate-100 text-slate-700';
+        }
+
+        async function loadPatientFlow() {
+            try {
+                const [bedsRes, statsRes, queueRes, entriesRes, alertsRes] = await Promise.all([
+                    pfApi('/api/patient-flow/beds'),
+                    pfApi('/api/patient-flow/stats'),
+                    pfApi('/api/patient-flow/queue'),
+                    pfApi('/api/patient-flow/entries'),
+                    pfApi('/api/patient-flow/alerts?unread_only=true&limit=20')
+                ]);
+                const beds = bedsRes || [];
+                const stats = statsRes || {};
+                const queue = queueRes.queue || [];
+                const entries = entriesRes.entries || [];
+                const alerts = alertsRes.alerts || [];
+
+                document.getElementById('totalBeds').textContent = stats.total_beds || 0;
+                document.getElementById('available').textContent = stats.available || 0;
+                document.getElementById('occupied').textContent = stats.occupied || 0;
+                document.getElementById('maintenance').textContent = stats.maintenance || 0;
+                const flowSummary = document.getElementById('flowSummary');
+                flowSummary.innerHTML = `
+                    <div>Total Patients Today: <strong>${stats.today_entries || 0}</strong></div>
+                    <div>Active Queue: <strong>${stats.active_queue_count || 0}</strong></div>
+                    <div>Emergency: <strong>${stats.emergency_patients || 0}</strong></div>
+                    <div>In Consultation: <strong>${stats.in_consultation || 0}</strong></div>
+                    <div>In Lab: <strong>${stats.in_lab || 0}</strong></div>
+                    <div>Admitted: <strong>${stats.admitted || 0}</strong></div>
+                    <div>Discharged: <strong>${stats.discharged || 0}</strong></div>
+                    <div>Average Wait: <strong>${stats.average_wait_minutes || 0} min</strong></div>
+                `;
+
+                const alertsPanel = document.getElementById('alertsPanel');
+                alertsPanel.innerHTML = alerts.length ? alerts.map(a => `
+                    <div class="p-2 rounded border ${a.severity === 'Critical' ? 'bg-rose-50 border-rose-200' : a.severity === 'Warning' ? 'bg-amber-50 border-amber-200' : 'bg-slate-50 border-slate-200'}">
+                        <div class="font-medium text-sm">${a.title}</div>
+                        <div class="text-xs text-gray-600">${a.message}</div>
+                    </div>
+                `).join('') : '<div class="text-sm text-gray-500">No active alerts.</div>';
+
+                const queueTable = document.getElementById('queueTable');
+                queueTable.innerHTML = queue.length ? queue.map(r => `
+                    <tr class="border-b">
+                        <td class="p-2">${r.token}</td>
+                        <td class="p-2">${r.patient_name}</td>
+                        <td class="p-2">${r.department}</td>
+                        <td class="p-2">${r.queue_type}</td>
+                        <td class="p-2"><span class="px-2 py-1 rounded text-xs ${stageBadge(r.current_status)}">${r.current_status}</span></td>
+                        <td class="p-2">${r.wait_minutes || 0} min</td>
+                    </tr>
+                `).join('') : '<tr><td class="p-2 text-gray-500" colspan="6">No active queue.</td></tr>';
+
+                const entriesTable = document.getElementById('entriesTable');
+                entriesTable.innerHTML = entries.length ? entries.map(e => `
+                    <tr class="border-b">
+                        <td class="p-2">${e.token}</td>
+                        <td class="p-2">${e.patient_name}</td>
+                        <td class="p-2"><span class="px-2 py-1 rounded text-xs ${stageBadge(e.current_status)}">${e.current_status}</span></td>
+                        <td class="p-2">${e.current_location || '-'}</td>
+                        <td class="p-2">${e.department}</td>
+                        <td class="p-2">
+                            <button onclick="quickMove('${e.token}','In consultation')" class="text-xs bg-cyan-100 px-2 py-1 rounded">Consult</button>
+                            <button onclick="quickMove('${e.token}','Sent to lab')" class="text-xs bg-violet-100 px-2 py-1 rounded">Lab</button>
+                            <button onclick="quickMove('${e.token}','Sent to pharmacy')" class="text-xs bg-emerald-100 px-2 py-1 rounded">Pharmacy</button>
+                            <button onclick="quickMove('${e.token}','Discharged')" class="text-xs bg-rose-100 px-2 py-1 rounded">Discharge</button>
+                        </td>
+                    </tr>
+                `).join('') : '<tr><td class="p-2 text-gray-500" colspan="6">No active patient flow entries.</td></tr>';
+
+                const wardMap = {};
+                beds.forEach(bed => {
+                    if (!wardMap[bed.ward_name]) {
+                        wardMap[bed.ward_name] = [];
+                    }
+                    wardMap[bed.ward_name].push(bed);
+                });
+
+                const wardsContainer = document.getElementById('wardsContainer');
+                wardsContainer.innerHTML = Object.keys(wardMap).map(wardName => {
+                    const wardBeds = wardMap[wardName];
+                    const availableCount = wardBeds.filter(b => b.status === 'Available').length;
+                    return `
+                        <div class="bg-white rounded-2xl shadow-lg p-8 border border-gray-100">
+                            <div class="flex items-center justify-between mb-6">
+                                <h2 class="text-2xl font-bold text-gray-800">${wardName}</h2>
+                                <span class="text-sm font-semibold text-gray-600">${availableCount} beds available</span>
+                            </div>
+                            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                                ${wardBeds.map(bed => `
+                                    <div class="border-2 ${
+                                        bed.status === 'Available' ? 'border-teal-300 bg-teal-50' : 
+                                        bed.status === 'Occupied' ? 'border-rose-300 bg-rose-50' : 
+                                        'border-amber-300 bg-amber-50'
+                                    } rounded-xl p-4">
+                                        <div class="flex items-center justify-between mb-3">
+                                            <span class="font-bold text-gray-800">${bed.bed_number}</span>
+                                            <span class="w-3 h-3 rounded-full ${
+                                                bed.status === 'Available' ? 'bg-teal-500' : 
+                                                bed.status === 'Occupied' ? 'bg-rose-500' : 
+                                                'bg-amber-500'
+                                            }"></span>
+                                        </div>
+                                        ${bed.patient_name ? `
+                                            <p class="text-sm font-semibold text-gray-700 mb-1">${bed.patient_name}</p>
+                                            <p class="text-xs text-gray-500">Admitted: ${bed.admitted_date}</p>
+                                        ` : `
+                                            <p class="text-sm font-semibold ${
+                                                bed.status === 'Available' ? 'text-teal-600' : 'text-amber-600'
+                                            }">${bed.status}</p>
+                                        `}
+                                        ${bed.ai_insight ? `
+                                            <div class="mt-2 flex items-start text-xs text-blue-600">
+                                                <svg class="w-3 h-3 mr-1 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                                                </svg>
+                                                <span>${bed.ai_insight}</span>
+                                            </div>
+                                        ` : ''}
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            } catch (error) {
+                console.error('Error loading patient flow:', error);
+            }
+        }
+
+        async function quickMove(token, stage) {
+            const res = await pfApi('/api/patient-flow/transition', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ token, stage, notes: 'Updated from patient flow board' })
+            });
+            if (!res.success) alert(res.message || 'Unable to update stage');
+            await loadPatientFlow();
+        }
+
+        const chatbotToggle = document.getElementById('chatbotToggle');
+        const chatbotContainer = document.getElementById('chatbotContainer');
+        const closeChatbot = document.getElementById('closeChatbot');
+        const chatInput = document.getElementById('chatInput');
+        const sendMessage = document.getElementById('sendMessage');
+        const chatMessages = document.getElementById('chatMessages');
+
+        chatbotToggle.addEventListener('click', () => {
+            chatbotContainer.classList.remove('chatbot-hidden');
+            chatbotContainer.classList.add('chatbot-visible');
+        });
+
+        closeChatbot.addEventListener('click', () => {
+            chatbotContainer.classList.remove('chatbot-visible');
+            chatbotContainer.classList.add('chatbot-hidden');
+        });
+
+        async function sendChatMessage() {
+            const message = chatInput.value.trim();
+            if (!message) return;
+
+            const userMessageDiv = document.createElement('div');
+            userMessageDiv.className = 'flex items-start space-x-2 justify-end';
+            userMessageDiv.innerHTML = `
+                <div class="bg-cyan-500 text-white rounded-lg p-3 max-w-xs">
+                    <p class="text-sm">${message}</p>
+                </div>
+            `;
+            HSASChat.bind(chatMessages).append(userMessageDiv, true);
+            chatInput.value = '';
+
+            try {
+                const response = await fetch('/api/chatbot', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        query: message,
+                        agent_type: 'patient_flow',
+                        context: { page: 'patient-flow' }
+                    })
+                });
+
+                const data = await response.json();
+                const esc = (val) => String(val ?? '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+                let tableHtml = '';
+                if (data.ui && data.ui.table) {
+                    const cols = (data.ui.table.columns && data.ui.table.columns.length ? data.ui.table.columns : data.ui.table.headers) || [];
+                    const rows = data.ui.table.rows || [];
+                    const rowsRaw = data.ui.table.rows_raw || [];
+                    let dataRows = rows.length ? rows : rowsRaw.map((r) => {
+                        const obj = {};
+                        cols.forEach((c, i) => { obj[c] = r[i] || ''; });
+                        return obj;
+                    });
+                    let normCols = cols.slice();
+                    const looksLikeLabel = (v) => {
+                        const t = String(v || '').trim().toLowerCase();
+                        const labels = ['field', 'value', 'patient name', 'test', 'test name', 'status', 'doctor', 'department', 'date', 'time', 'report', 'notification'];
+                        return labels.includes(t) || t.endsWith(':');
+                    };
+                    if (normCols.length === 2 && String(normCols[0]).toLowerCase() === 'field' && String(normCols[1]).toLowerCase() === 'value' && dataRows.length >= 2) {
+                        const firstVals = dataRows.map(r => Array.isArray(r) ? r[0] : r[normCols[0]]);
+                        const labelHits = firstVals.filter(looksLikeLabel).length;
+                        if (labelHits <= Math.max(1, Math.floor(firstVals.length / 3))) {
+                            normCols = ['Item', 'Details'];
+                            dataRows = dataRows.map(r => Array.isArray(r) ? r : [r['Field'] || r['field'] || '', r['Value'] || r['value'] || '']);
+                        }
+                    }
+                    if (normCols.length >= 2 && dataRows.length) {
+                        tableHtml = `
+                            <div class="overflow-x-auto max-w-full border border-slate-200 rounded-lg mt-2 bg-white">
+                                <table class="min-w-full text-xs">
+                                    <thead class="bg-emerald-600 text-white">
+                                        <tr>${normCols.map(c => `<th class="text-left px-2 py-2">${esc(c)}</th>`).join('')}</tr>
+                                    </thead>
+                                    <tbody>
+                                        ${dataRows.map((r, i) => {
+                                            const vals = Array.isArray(r) ? r : normCols.map(c => r[c]);
+                                            return `<tr class="${i % 2 === 0 ? 'bg-white' : 'bg-slate-50'}">${vals.map(v => `<td class="px-2 py-2 border-t border-slate-100 align-top">${esc(v)}</td>`).join('')}</tr>`;
+                                        }).join('')}
+                                    </tbody>
+                                </table>
+                            </div>`;
+                    }
+                }
+                const aiMessageDiv = document.createElement('div');
+                aiMessageDiv.className = 'flex items-start space-x-2';
+                aiMessageDiv.innerHTML = `
+                    <div class="w-8 h-8 bg-teal-500 rounded-full flex items-center justify-center flex-shrink-0">
+                        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"></path>
+                        </svg>
+                    </div>
+                    <div class="bg-teal-50 rounded-lg p-3 max-w-[95%]">
+                        <p class="text-sm text-gray-800">${esc(data.response || 'Sorry, I could not process your request.')}</p>
+                        ${tableHtml}
+                    </div>
+                `;
+                HSASChat.bind(chatMessages).append(aiMessageDiv);
+            } catch (error) {
+                console.error('Chatbot error:', error);
+            }
+        }
+
+        // The shared role widget owns both keyboard and click submission.
+
+        document.getElementById('registerWalkInBtn').addEventListener('click', async () => {
+            const payload = {
+                patient_name: document.getElementById('regName').value.trim(),
+                age: parseInt(document.getElementById('regAge').value || '0', 10) || null,
+                gender: document.getElementById('regGender').value.trim(),
+                symptoms: document.getElementById('regSymptoms').value.trim(),
+                department: document.getElementById('regDepartment').value.trim(),
+                priority: document.getElementById('regPriority').value
+            };
+            const res = await pfApi('/api/patient-flow/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const msg = document.getElementById('registerMsg');
+            msg.className = `col-span-2 text-xs ${res.success ? 'text-emerald-600' : 'text-rose-600'}`;
+            msg.textContent = res.message || (res.success ? 'Registered.' : 'Failed.');
+            if (res.success) {
+                ['regName', 'regAge', 'regGender', 'regSymptoms', 'regDepartment'].forEach(id => document.getElementById(id).value = '');
+                await loadPatientFlow();
+            }
+        });
+
+        document.getElementById('callNextBtn').addEventListener('click', async () => {
+            const dep = document.getElementById('queueDepartment').value.trim();
+            if (!dep) return alert('Enter department to call next patient.');
+            const res = await pfApi('/api/patient-flow/call-next', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ department: dep })
+            });
+            if (!res.success) alert(res.message || 'Unable to call next.');
+            await loadPatientFlow();
+        });
+
+        document.getElementById('filterEntriesBtn').addEventListener('click', async () => {
+            const s = document.getElementById('entrySearch').value.trim();
+            const d = document.getElementById('entryDepartment').value.trim();
+            const params = new URLSearchParams();
+            if (s) params.set('search', s);
+            if (d) params.set('department', d);
+            const res = await pfApi('/api/patient-flow/entries?' + params.toString());
+            const rows = res.entries || [];
+            const table = document.getElementById('entriesTable');
+            table.innerHTML = rows.length ? rows.map(e => `
+                <tr class="border-b">
+                    <td class="p-2">${e.token}</td>
+                    <td class="p-2">${e.patient_name}</td>
+                    <td class="p-2"><span class="px-2 py-1 rounded text-xs ${stageBadge(e.current_status)}">${e.current_status}</span></td>
+                    <td class="p-2">${e.current_location || '-'}</td>
+                    <td class="p-2">${e.department}</td>
+                    <td class="p-2"><button onclick="quickMove('${e.token}','In consultation')" class="text-xs bg-cyan-100 px-2 py-1 rounded">Consult</button></td>
+                </tr>
+            `).join('') : '<tr><td class="p-2 text-gray-500" colspan="6">No matching entries.</td></tr>';
+        });
+
+        document.getElementById('loadTimelineBtn').addEventListener('click', async () => {
+            const token = document.getElementById('timelineToken').value.trim();
+            if (!token) return alert('Enter token like PF001');
+            const res = await pfApi(`/api/patient-flow/timeline/${token}`);
+            const rows = res.timeline || [];
+            const panel = document.getElementById('timelinePanel');
+            panel.innerHTML = rows.length ? rows.map(r => `
+                <div class="p-2 border rounded bg-slate-50">
+                    <div class="text-xs text-gray-500">${r.created_at}</div>
+                    <div><strong>${r.from_stage || '-'}</strong> → <strong>${r.to_stage}</strong></div>
+                    <div class="text-xs text-gray-600">${r.to_location} | ${r.updated_by_role || '-'} | ${r.action_source || '-'}</div>
+                </div>
+            `).join('') : '<div class="text-sm text-gray-500">No timeline entries found.</div>';
+        });
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadPatientFlow();
+            setInterval(loadPatientFlow, 30000);
+        });
+    </script>
+    <script src="{{ url_for('static', filename='role_chat_widget.js') }}"></script>
+    <script>
+        initRoleChatWidget({
+            role: 'patient_flow',
+            endpoint: '/chat/patient-flow',
+            messages: '#chatMessages',
+            input: '#chatInput',
+            send: '#sendMessage',
+            welcome: 'Patient flow assistant ready for queue, beds, and movement actions.'
+        });
+    </script>
+</body>
+</html>

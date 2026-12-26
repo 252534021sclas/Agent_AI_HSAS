@@ -1,0 +1,813 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Lab Dashboard - MediCore</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        * { font-family: 'Outfit', sans-serif; }
+        .glass-bg { background: radial-gradient(circle at 20% 10%, #ecfeff 0%, #f8fafc 40%, #eff6ff 100%); }
+        .thin-scroll::-webkit-scrollbar { width: 8px; }
+        .thin-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+        .chat-bot { background: #f8fbff; border: 1px solid #dbeafe; color: #0f172a; }
+        .chat-user { background: #2563eb; color: #fff; }
+        .chatbot-modal {
+            height: 500px;
+            max-height: 78vh;
+            display: flex;
+            flex-direction: column;
+        }
+        .chatbot-container {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            min-height: 0;
+        }
+        .chatbot-messages {
+            flex: 1;
+            overflow-y: auto;
+            overflow-x: hidden;
+            padding: 10px;
+            min-height: 0;
+        }
+        .chatbot-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 10px;
+            max-height: 108px;
+            overflow-y: auto;
+            border-top: 1px solid #e2e8f0;
+            background: #fff;
+        }
+        .chatbot-input {
+            position: sticky;
+            bottom: 0;
+            background: #fff;
+            padding: 10px;
+            border-top: 1px solid #ccc;
+            display: flex;
+            gap: 10px;
+            z-index: 2;
+        }
+        .chatbot-input input {
+            flex: 1;
+            padding: 8px;
+        }
+    </style>
+    <link rel="stylesheet" href="/static/hsas-responsive.css">
+    <script src="/static/chat-scroll.js"></script>
+    <script defer src="/static/hsas-display.js"></script>
+</head>
+<body class="glass-bg min-h-screen text-slate-800">
+    <nav class="bg-white/90 backdrop-blur border-b border-slate-200 sticky top-0 z-30 px-6 py-4 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-lg bg-cyan-700 text-white flex items-center justify-center font-bold">L</div>
+            <div>
+                <div class="font-semibold text-lg">MediCore Lab Queue</div>
+                <div class="text-xs text-slate-500">Monitor queue and result readiness</div>
+            </div>
+        </div>
+        <div class="flex items-center gap-4">
+            <span class="text-slate-600">{{ user_name }}</span>
+            <a href="/logout" class="text-red-500 hover:text-red-700">Sign Out</a>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto p-5 space-y-5 pb-28">
+        <section class="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-3" id="summaryCards"></section>
+
+        <section class="bg-white rounded-2xl border border-slate-200 p-4">
+            <div class="flex flex-col gap-3 mb-4">
+                <div class="flex flex-wrap gap-2" id="filters"></div>
+                <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-7 gap-2 w-full">
+                    <input id="searchInput" class="border border-slate-300 rounded-lg px-3 py-2 text-sm" placeholder="Search test/patient/doctor/department">
+                    <input id="departmentFilter" class="border border-slate-300 rounded-lg px-3 py-2 text-sm" placeholder="Department">
+                    <input id="testTypeFilter" class="border border-slate-300 rounded-lg px-3 py-2 text-sm" placeholder="Test type">
+                    <input id="dateFromFilter" type="date" class="border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                    <input id="dateToFilter" type="date" class="border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                    <button id="clearFilterBtn" class="px-4 py-2 bg-slate-200 text-slate-700 rounded-lg text-sm">Clear</button>
+                    <button id="refreshBtn" class="px-4 py-2 bg-cyan-700 text-white rounded-lg text-sm">Refresh</button>
+                </div>
+            </div>
+            <div id="queueCards" class="grid grid-cols-1 xl:grid-cols-2 gap-3"></div>
+        </section>
+
+        <section class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div class="bg-white rounded-2xl border border-slate-200 p-4">
+                <h3 class="font-semibold mb-3">Recent Notifications</h3>
+                <div id="notifBox" class="space-y-2 text-sm max-h-64 overflow-y-auto"></div>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-4">
+                <h3 class="font-semibold mb-3">Test Status History</h3>
+                <div id="historyBox" class="space-y-2 text-sm max-h-64 overflow-y-auto text-slate-700">
+                    <div class="text-slate-500">Select "History" on any test card.</div>
+                </div>
+            </div>
+        </section>
+
+        <section class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div class="bg-white rounded-2xl border border-slate-200 p-4">
+                <h3 class="font-semibold mb-3">Critical Alerts</h3>
+                <div id="criticalAlertsBox" class="space-y-2 text-sm max-h-64 overflow-y-auto">
+                    <div class="text-slate-500">No critical alerts loaded.</div>
+                </div>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-4">
+                <h3 class="font-semibold mb-3">Lab Performance</h3>
+                <div id="performanceBox" class="grid grid-cols-2 gap-2 text-sm"></div>
+            </div>
+        </section>
+
+        <section class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div class="bg-white rounded-2xl border border-slate-200 p-4">
+                <h3 class="font-semibold mb-3">Book Lab Slot</h3>
+                <form id="slotForm" class="grid grid-cols-2 gap-2 text-sm">
+                    <input id="slotPatientId" type="number" class="border border-slate-300 rounded px-2 py-1" placeholder="Patient ID" required>
+                    <input id="slotLabTestId" type="number" class="border border-slate-300 rounded px-2 py-1" placeholder="Lab Request ID (optional)">
+                    <input id="slotDate" type="date" class="border border-slate-300 rounded px-2 py-1" required>
+                    <input id="slotTime" type="time" class="border border-slate-300 rounded px-2 py-1" required>
+                    <input id="slotRoom" class="border border-slate-300 rounded px-2 py-1 col-span-2" placeholder="Lab room/counter (default LAB-COUNTER-1)">
+                    <button class="col-span-2 bg-cyan-700 text-white rounded px-3 py-2">Book Slot</button>
+                </form>
+                <p id="slotMsg" class="text-sm mt-2"></p>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-4">
+                <h3 class="font-semibold mb-3">Create Package Request</h3>
+                <form id="packageForm" class="grid grid-cols-2 gap-2 text-sm">
+                    <input id="pkgPatientId" type="number" class="border border-slate-300 rounded px-2 py-1" placeholder="Patient ID" required>
+                    <select id="pkgCode" class="border border-slate-300 rounded px-2 py-1">
+                        <option value="PKG-FULL">Full Body Checkup</option>
+                        <option value="PKG-DIA">Diabetes Package</option>
+                        <option value="PKG-HEART">Heart Health Package</option>
+                        <option value="PKG-LIVER">Liver Function Package</option>
+                        <option value="PKG-KIDNEY">Kidney Screening Package</option>
+                    </select>
+                    <button class="col-span-2 bg-blue-700 text-white rounded px-3 py-2">Create Package</button>
+                </form>
+                <p id="packageMsg" class="text-sm mt-2"></p>
+            </div>
+        </section>
+    </main>
+
+    <div id="resultModal" class="hidden fixed inset-0 z-50 bg-black/50 items-center justify-center p-3">
+        <div class="bg-white w-full max-w-2xl rounded-2xl border border-slate-200 p-4">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="font-semibold">Enter Test Values</h3>
+                <button id="closeResultModal" class="text-slate-500 hover:text-slate-700"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="text-xs text-slate-500 mb-2" id="resultModalTitle">Test</div>
+            <textarea id="resultInput" rows="8" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" placeholder="Example:\nHemoglobin: 11.4 g/dL (12-15)\nWBC: 9400 /uL (4000-11000)"></textarea>
+            <textarea id="resultObservation" rows="2" class="mt-2 w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" placeholder="Observation / remarks"></textarea>
+            <div class="flex justify-end gap-2 mt-3">
+                <button id="saveResultBtn" class="px-4 py-2 bg-cyan-700 text-white rounded-lg text-sm">Save Result</button>
+            </div>
+            <p id="resultMsg" class="text-sm mt-2"></p>
+        </div>
+    </div>
+
+    <div class="fixed bottom-6 right-6 z-40">
+        <button id="chatToggle" class="w-14 h-14 rounded-full bg-cyan-700 text-white shadow-xl"><i class="fas fa-robot"></i></button>
+    </div>
+    <div id="chatPanel" class="hidden fixed bottom-4 right-4 w-[95vw] max-w-[430px] bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden z-40 chatbot-modal chatbot-container">
+        <div class="bg-gradient-to-r from-blue-600 to-cyan-600 text-white px-4 py-3">
+            <div class="flex justify-between items-center">
+                <div>
+                    <p class="font-semibold">Lab Assistant</p>
+                    <p class="text-xs text-blue-100">Queue monitoring and report workflow agent</p>
+                </div>
+                <button id="chatClose"><i class="fas fa-times"></i></button>
+            </div>
+        </div>
+        <div id="chatMessages" class="chatbot-messages thin-scroll space-y-3 bg-slate-50"></div>
+        <div id="chatQuickRow" class="chatbot-actions thin-scroll"></div>
+        <div class="chatbot-input">
+            <input id="chatInput" class="border border-slate-300 rounded-full px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-200" placeholder="Type lab query...">
+            <button id="chatSend" class="w-11 h-11 bg-blue-600 hover:bg-blue-700 text-white rounded-full shrink-0"><i class="fas fa-paper-plane"></i></button>
+        </div>
+    </div>
+
+    <script>
+        const filters = [
+            { key: 'all', label: 'All' },
+            { key: 'pending', label: 'Pending' },
+            { key: 'sample_collected', label: 'Sample Collected' },
+            { key: 'in_processing', label: 'In Processing' },
+            { key: 'ready', label: 'Ready' },
+            { key: 'delivered', label: 'Delivered' },
+            { key: 'urgent', label: 'Urgent' },
+            { key: 'delayed', label: 'Delayed' }
+        ];
+
+        let activeFilter = 'all';
+        let queueRows = [];
+        let activeResultTestId = null;
+
+        function badge(status) {
+            const map = {
+                'Requested': 'bg-slate-100 text-slate-700',
+                'Sample Collected': 'bg-blue-100 text-blue-700',
+                'In Processing': 'bg-amber-100 text-amber-700',
+                'Report Ready': 'bg-emerald-100 text-emerald-700',
+                'Delivered': 'bg-indigo-100 text-indigo-700'
+            };
+            return `<span class="px-2 py-1 rounded-full text-xs ${map[status] || 'bg-slate-100 text-slate-700'}">${status}</span>`;
+        }
+
+        function setText(elId, text, ok = true) {
+            const el = document.getElementById(elId);
+            el.textContent = text;
+            el.className = `text-sm mt-2 ${ok ? 'text-emerald-600' : 'text-rose-600'}`;
+        }
+
+        async function api(url, opts) {
+            const res = await fetch(url, opts);
+            const data = await res.json();
+            if (!res.ok && !data.success) {
+                throw new Error(data.message || data.response || 'Request failed');
+            }
+            return data;
+        }
+
+        function renderFilters() {
+            const box = document.getElementById('filters');
+            box.innerHTML = filters.map(f => `
+                <button class="px-3 py-1.5 rounded-full text-sm border ${activeFilter === f.key ? 'bg-cyan-700 text-white border-cyan-700' : 'bg-white border-slate-300 text-slate-700'}" onclick="setFilter('${f.key}')">${f.label}</button>
+            `).join('');
+        }
+
+        function renderSummary(summary) {
+            const cards = [
+                ['Total', summary.total_requests, 'text-slate-700'],
+                ['Pending', summary.pending, 'text-amber-700'],
+                ['Sample Collected', summary.sample_collected, 'text-blue-700'],
+                ['Processing', summary.processing, 'text-cyan-700'],
+                ['Ready', summary.ready, 'text-emerald-700'],
+                ['Delivered', summary.delivered, 'text-indigo-700'],
+                ['Urgent', summary.urgent, 'text-rose-700'],
+                ['Delayed', summary.delayed, 'text-orange-700']
+            ];
+            document.getElementById('summaryCards').innerHTML = cards.map(c => `
+                <div class="bg-white rounded-xl border border-slate-200 p-3">
+                    <div class="text-xs text-slate-500">${c[0]}</div>
+                    <div class="text-2xl font-semibold ${c[2]}">${c[1] || 0}</div>
+                </div>
+            `).join('');
+        }
+
+        function parseResultsToJson(raw) {
+            const lines = (raw || '').split('\n').map(l => l.trim()).filter(Boolean);
+            const rows = [];
+            lines.forEach(line => {
+                const parts = line.split(':');
+                if (parts.length < 2) return;
+                const parameter_name = parts[0].trim();
+                const right = parts.slice(1).join(':').trim();
+                let parameter_value = right;
+                let normal_range = '';
+                let unit = '';
+                const m = right.match(/^(.+?)\s*\(([^\)]+)\)\s*$/);
+                if (m) {
+                    parameter_value = m[1].trim();
+                    normal_range = m[2].trim();
+                }
+                const abn = /abnormal|high|low/i.test(line);
+                rows.push({ parameter_name, parameter_value, normal_range, unit, abnormal_flag: abn, comments: '' });
+            });
+            return rows;
+        }
+
+        function formatTime(v) {
+            if (!v) return '-';
+            return String(v).replace('T', ' ').slice(0, 19);
+        }
+
+        function renderQueue() {
+            const q = document.getElementById('searchInput').value.trim().toLowerCase();
+            const filtered = q
+                ? queueRows.filter(r => [r.test_id, r.patient_name, r.doctor_name, r.department, r.test_type, r.lab_name, r.appointment_id].join(' ').toLowerCase().includes(q))
+                : queueRows;
+            const box = document.getElementById('queueCards');
+            box.innerHTML = filtered.map(r => `
+                <article class="bg-white border ${r.priority === 'Urgent' ? 'border-rose-300' : 'border-slate-200'} rounded-xl p-3">
+                    <div class="flex justify-between items-start gap-2">
+                        <div>
+                            <div class="font-semibold">${r.test_id} • ${r.patient_name}</div>
+                            <div class="text-xs text-slate-500">Patient: ${r.patient_id} | Age/Gender: ${r.patient_age || '-'} / ${r.gender || '-'} | Doctor: ${r.doctor_name || '-'} (${r.doctor_id || '-'})</div>
+                            <div class="text-xs text-slate-500">Dept: ${r.department || '-'} | Lab: ${r.lab_name || '-'} | Appointment: ${r.appointment_id || '-'}</div>
+                        </div>
+                        <div class="flex flex-col items-end gap-1">
+                            ${badge(r.workflow_status)}
+                            <span class="px-2 py-0.5 rounded-full text-xs ${r.priority === 'Urgent' ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-700'}">${r.priority}</span>
+                            ${r.is_delayed ? '<span class="px-2 py-0.5 rounded-full text-xs bg-orange-100 text-orange-700">Delayed</span>' : ''}
+                        </div>
+                    </div>
+                    <div class="mt-2 text-sm grid grid-cols-2 gap-2">
+                        <div><span class="text-slate-500">Test:</span> ${r.test_type}</div>
+                        <div><span class="text-slate-500">Category:</span> ${r.test_category || '-'}</div>
+                        <div><span class="text-slate-500">Requested:</span> ${formatTime(r.requested_date)}</div>
+                        <div><span class="text-slate-500">Sample At:</span> ${formatTime(r.sample_collection_time)}</div>
+                        <div><span class="text-slate-500">Processing At:</span> ${formatTime(r.processing_start_time)}</div>
+                        <div><span class="text-slate-500">Ready At:</span> ${formatTime(r.report_ready_time)}</div>
+                        <div><span class="text-slate-500">Delivered At:</span> ${formatTime(r.delivery_time)}</div>
+                        <div><span class="text-slate-500">Assigned:</span> ${r.assigned_lab_staff || '-'}</div>
+                        <div><span class="text-slate-500">Sample:</span> ${r.sample_status}</div>
+                        <div><span class="text-slate-500">Processing:</span> ${r.processing_status}</div>
+                        <div><span class="text-slate-500">Result:</span> ${r.result_status}</div>
+                        <div><span class="text-slate-500">Results Entered:</span> ${r.result_count || 0}</div>
+                        <div><span class="text-slate-500">Expected TAT (h):</span> ${r.expected_tat_hours || 24}</div>
+                        <div><span class="text-slate-500">Actual TAT (min):</span> ${r.actual_tat_minutes || '-'}</div>
+                        <div><span class="text-slate-500">Criticality:</span> ${r.criticality_level || 'Info'}</div>
+                        <div><span class="text-slate-500">TAT Breached:</span> ${r.tat_breached ? 'Yes' : 'No'}</div>
+                    </div>
+                    <div class="mt-2 text-xs text-slate-500">AI Summary: ${r.ai_summary || '-'}</div>
+                    <div class="mt-1 text-xs text-slate-500">Follow-up: ${r.follow_up_recommendation || '-'}</div>
+                    <div class="mt-1 text-xs text-slate-500">Remarks: ${r.remarks || '-'}</div>
+                    <div class="mt-3 flex flex-wrap gap-2">
+                        <button class="px-2 py-1 text-xs rounded bg-blue-100 text-blue-700" onclick="updateStatus(${r.id}, 'Sample Collected')">Collect Sample</button>
+                        <button class="px-2 py-1 text-xs rounded bg-amber-100 text-amber-700" onclick="updateStatus(${r.id}, 'In Processing')">Start Processing</button>
+                        <button class="px-2 py-1 text-xs rounded bg-cyan-100 text-cyan-700" onclick="openResultModal(${r.id}, '${(r.test_id || '').replace(/'/g, "\\'")}')">Enter Result</button>
+                        <button class="px-2 py-1 text-xs rounded bg-emerald-100 text-emerald-700" onclick="updateStatus(${r.id}, 'Report Ready')">Mark Ready</button>
+                        <button class="px-2 py-1 text-xs rounded bg-indigo-100 text-indigo-700" onclick="updateStatus(${r.id}, 'Delivered')">Mark Delivered</button>
+                        <button class="px-2 py-1 text-xs rounded bg-violet-100 text-violet-700" onclick="reopenReport(${r.id})">Reopen</button>
+                        <button class="px-2 py-1 text-xs rounded bg-slate-100 text-slate-700" onclick="loadHistory(${r.id})">History</button>
+                        <button class="px-2 py-1 text-xs rounded bg-rose-100 text-rose-700" onclick="generateInsights(${r.id})">Generate Insights</button>
+                        ${r.report_id ? `<a href="/report/view/${r.report_id}" target="_blank" class="px-2 py-1 text-xs rounded bg-slate-100 text-slate-700">View Report</a>` : ''}
+                        ${r.report_id ? `<a href="/report/download/${r.report_id}" class="px-2 py-1 text-xs rounded bg-slate-100 text-slate-700">Download PDF</a>` : ''}
+                    </div>
+                </article>
+            `).join('') || '<div class="text-slate-500 text-sm p-3">No lab requests found for this filter.</div>';
+        }
+
+        async function loadNotifications() {
+            const data = await api('/api/notifications');
+            const items = data.notifications || [];
+            document.getElementById('notifBox').innerHTML = items.slice(0, 12).map(n => `
+                <div class="border rounded-lg p-2 ${n.is_read ? 'bg-white' : 'bg-cyan-50'}">
+                    <div class="font-medium">${n.title}</div>
+                    <div class="text-slate-600">${n.message}</div>
+                    <div class="text-xs text-slate-400">${formatTime(n.created_at)}</div>
+                </div>
+            `).join('') || '<div class="text-slate-500">No notifications.</div>';
+        }
+
+        async function loadCriticalAlerts() {
+            const data = await api('/api/lab/critical-alerts?today=1');
+            const rows = data.alerts || [];
+            document.getElementById('criticalAlertsBox').innerHTML = rows.slice(0, 20).map(a => `
+                <div class="border rounded-lg p-2 ${a.severity === 'Critical' ? 'bg-rose-50 border-rose-200' : 'bg-amber-50 border-amber-200'}">
+                    <div class="font-medium">${a.title}</div>
+                    <div class="text-slate-600">${a.message}</div>
+                    <div class="text-xs text-slate-500">${a.severity} • ${formatTime(a.created_at)}</div>
+                </div>
+            `).join('') || '<div class="text-slate-500">No critical alerts today.</div>';
+        }
+
+        async function loadPerformance() {
+            const data = await api('/api/lab/performance');
+            const m = data.metrics || {};
+            const cards = [
+                ['Tests Today', m.total_tests_today],
+                ['Pending', m.pending_tests],
+                ['Processing', m.in_processing],
+                ['Ready', m.ready_reports],
+                ['Delivered', m.delivered_reports],
+                ['Critical', m.critical_alerts],
+                ['Delayed', m.delayed_reports],
+                ['Avg TAT (min)', m.average_tat_minutes]
+            ];
+            document.getElementById('performanceBox').innerHTML = cards.map(c => `<div class="border rounded-lg p-2 bg-slate-50"><div class="text-xs text-slate-500">${c[0]}</div><div class="font-semibold">${c[1] || 0}</div></div>`).join('');
+        }
+
+        async function loadQueue() {
+            const params = new URLSearchParams({ filter: activeFilter });
+            const q = document.getElementById('searchInput').value.trim();
+            const department = document.getElementById('departmentFilter').value.trim();
+            const testType = document.getElementById('testTypeFilter').value.trim();
+            const dateFrom = document.getElementById('dateFromFilter').value;
+            const dateTo = document.getElementById('dateToFilter').value;
+            if (q) params.set('q', q);
+            if (department) params.set('department', department);
+            if (testType) params.set('test_type', testType);
+            if (dateFrom) params.set('date_from', dateFrom);
+            if (dateTo) params.set('date_to', dateTo);
+            queueRows = await api(`/api/lab/queue?${params.toString()}`);
+            renderQueue();
+        }
+
+        async function loadSummary() {
+            const summary = await api('/api/lab/summary');
+            renderSummary(summary);
+        }
+
+        async function loadAll() {
+            try {
+                await Promise.all([loadSummary(), loadQueue(), loadNotifications(), loadCriticalAlerts(), loadPerformance()]);
+            } catch (err) {
+                alert(err.message || 'Unable to load lab dashboard data.');
+            }
+        }
+
+        async function updateStatus(id, status) {
+            try {
+                const data = await api(`/api/lab/tests/${id}/status`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ status, note: 'Updated from manual queue card action.' })
+                });
+                alert(data.message || 'Updated');
+                await loadAll();
+            } catch (err) {
+                alert(err.message || 'Update failed');
+            }
+        }
+
+        async function reopenReport(id) {
+            try {
+                const data = await api(`/api/lab/tests/${id}/reopen`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ note: 'Reopened from dashboard for correction.' })
+                });
+                alert(data.message || 'Updated');
+                await loadAll();
+            } catch (err) {
+                alert(err.message || 'Unable to reopen report');
+            }
+        }
+
+        async function generateInsights(id) {
+            try {
+                const data = await api(`/api/lab/tests/${id}/insights`, { method: 'POST' });
+                alert(data.ai_summary || data.message || 'Insights generated.');
+                await loadAll();
+            } catch (err) {
+                alert(err.message || 'Unable to generate insights.');
+            }
+        }
+
+        async function loadHistory(id) {
+            try {
+                const data = await api(`/api/lab/tests/${id}/history`);
+                const rows = data.history || [];
+                document.getElementById('historyBox').innerHTML = rows.map(h => `
+                    <div class="border border-slate-200 rounded-lg p-2">
+                        <div class="font-medium">${h.previous_status || '-'} → ${h.new_status}</div>
+                        <div class="text-xs text-slate-500">By: ${h.updated_role || '-'} | At: ${formatTime(h.timestamp)}</div>
+                        <div class="text-xs text-slate-600">${h.note || '-'}</div>
+                    </div>
+                `).join('') || '<div class="text-slate-500">No status history found.</div>';
+            } catch (err) {
+                alert(err.message || 'Unable to load history');
+            }
+        }
+
+        function openResultModal(testId, testCode) {
+            activeResultTestId = testId;
+            document.getElementById('resultModalTitle').textContent = `Test ${testCode || testId}`;
+            document.getElementById('resultInput').value = '';
+            document.getElementById('resultObservation').value = '';
+            setText('resultMsg', '', true);
+            document.getElementById('resultModal').classList.remove('hidden');
+            document.getElementById('resultModal').classList.add('flex');
+        }
+
+        function closeResultModal() {
+            document.getElementById('resultModal').classList.remove('flex');
+            document.getElementById('resultModal').classList.add('hidden');
+        }
+
+        async function saveResults() {
+            if (!activeResultTestId) return;
+            const parsed = parseResultsToJson(document.getElementById('resultInput').value);
+            if (!parsed.length) {
+                setText('resultMsg', 'Please enter at least one result line in "Parameter: Value" format.', false);
+                return;
+            }
+            const observations = document.getElementById('resultObservation').value.trim();
+            try {
+                const data = await api(`/api/lab/tests/${activeResultTestId}/results`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ results: parsed, observations })
+                });
+                setText('resultMsg', data.message || 'Results saved.', true);
+                await loadAll();
+            } catch (err) {
+                setText('resultMsg', err.message || 'Unable to save result values.', false);
+            }
+        }
+
+        function setFilter(key) {
+            activeFilter = key;
+            renderFilters();
+            loadQueue();
+        }
+
+        const chatMessages = document.getElementById('chatMessages');
+        const chatQuickRow = document.getElementById('chatQuickRow');
+        const defaultQuickOptions = [
+            { label: 'Pending Lab Tests', action: 'Show pending lab tests' },
+            { label: 'Urgent Lab Requests', action: 'Show urgent lab requests' },
+            { label: 'Delayed Reports', action: 'Show delayed reports' },
+            { label: 'Today Tests', action: 'Show today tests' },
+            { label: 'Assigned Tests', action: 'Show tests assigned to me' },
+            { label: 'Ready Reports Today', action: 'List ready reports today' },
+            { label: 'Critical Alerts', action: 'Show critical alerts today' },
+            { label: 'Lab Performance', action: 'Show lab performance' },
+            { label: 'Book Lab Slot', action: 'Book lab slot' },
+            { label: 'Available Lab Slots', action: 'Show available lab slots today' },
+            { label: 'Booked Lab Slots', action: 'Show booked lab slots' },
+            { label: 'Create Package Request', action: 'Create package request' },
+            { label: 'Available Packages', action: 'Show available packages' },
+            { label: 'Update Report', action: 'Update patient report' },
+            { label: 'Generate Report', action: 'Generate report' },
+            { label: 'Unread Notifications', action: 'Show unread notifications' },
+            { label: 'Lab Audit Logs', action: 'Show lab audit logs' }
+        ];
+
+        function esc(v) {
+            const t = String(v ?? '');
+            return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+
+        function mkBtn(label, action, style = '') {
+            const b = document.createElement('button');
+            b.className = `rounded-full px-3 py-1 text-xs border border-slate-300 bg-white hover:bg-slate-50 ${style}`;
+            b.textContent = label;
+            b.addEventListener('click', () => sendChat(action || label));
+            return b;
+        }
+
+        function normalizeQuickItem(item) {
+            if (typeof item === 'string') {
+                return { label: item, action: item };
+            }
+            if (item && typeof item === 'object') {
+                const label = item.label || item.text || item.value || '';
+                const action = item.action || item.value || item.prompt || label;
+                return { label: String(label), action: String(action) };
+            }
+            const v = String(item || '');
+            return { label: v, action: v };
+        }
+
+        function renderQuickRow(options) {
+            chatQuickRow.innerHTML = '';
+            (options || defaultQuickOptions).forEach(item => {
+                const qi = normalizeQuickItem(item);
+                chatQuickRow.appendChild(mkBtn(qi.label, qi.action, 'bg-slate-100 border-slate-200 text-slate-700'));
+            });
+        }
+
+        function addBubble(text, isUser = false) {
+            const row = document.createElement('div');
+            row.className = isUser ? 'flex justify-end' : 'flex justify-start';
+            const b = document.createElement('div');
+            b.className = `${isUser ? 'chat-user' : 'chat-bot'} max-w-[92%] rounded-2xl px-4 py-3 text-sm leading-relaxed shadow-sm`;
+            b.innerHTML = esc(text || '').replace(/\n/g, '<br>');
+            row.appendChild(b);
+            HSASChat.bind(chatMessages).append(row, isUser);
+        }
+
+        function card(html) {
+            const c = document.createElement('div');
+            c.className = 'border border-slate-200 rounded-xl bg-white p-3 text-sm';
+            c.innerHTML = html;
+            return c;
+        }
+
+        function botBlock(node) {
+            const row = document.createElement('div');
+            row.className = 'flex justify-start';
+            const w = document.createElement('div');
+            w.className = 'chat-bot max-w-[96%] rounded-2xl px-3 py-3 text-sm leading-relaxed shadow-sm space-y-2';
+            w.appendChild(node);
+            row.appendChild(w);
+            HSASChat.bind(chatMessages).append(row);
+        }
+
+        function renderChatTable(block, table) {
+            if (!table) return;
+            let columns = (table.columns && table.columns.length ? table.columns : table.headers) || [];
+            const rows = table.rows || [];
+            const rowsRaw = table.rows_raw || [];
+            let dataRows = rows.length ? rows : rowsRaw.map(r => {
+                const obj = {};
+                columns.forEach((c, i) => { obj[c] = r[i] || ''; });
+                return obj;
+            });
+            const looksLikeLabel = (v) => {
+                const t = String(v || '').trim().toLowerCase();
+                const labels = ['field', 'value', 'patient name', 'test', 'test name', 'status', 'doctor', 'department', 'date', 'time', 'report', 'notification'];
+                return labels.includes(t) || t.endsWith(':');
+            };
+            if (columns.length === 2 && String(columns[0]).toLowerCase() === 'field' && String(columns[1]).toLowerCase() === 'value' && dataRows.length >= 2) {
+                const firstVals = dataRows.map(r => Array.isArray(r) ? r[0] : r[columns[0]]);
+                const labelHits = firstVals.filter(looksLikeLabel).length;
+                if (labelHits <= Math.max(1, Math.floor(firstVals.length / 3))) {
+                    const expanded = [];
+                    let canExpand = true;
+                    dataRows.forEach(r => {
+                        const left = Array.isArray(r) ? (r[0] || '') : (r[columns[0]] || '');
+                        const right = Array.isArray(r) ? (r[1] || '') : (r[columns[1]] || '');
+                        const m = String(right).match(/^(.*?)\s*\(([^()]*)\)\s*$/);
+                        if (m) expanded.push([left, m[1].trim(), m[2].trim()]);
+                        else canExpand = false;
+                    });
+                    if (canExpand && expanded.length) {
+                        columns = ['Patient Name', 'Test Name', 'Status'];
+                        dataRows = expanded;
+                    } else {
+                        columns = ['Item', 'Details'];
+                        dataRows = dataRows.map(r => Array.isArray(r) ? r : [r['Field'] || r['field'] || '', r['Value'] || r['value'] || '']);
+                    }
+                }
+            }
+            const wrap = document.createElement('div');
+            wrap.className = 'overflow-x-auto max-w-full border border-slate-200 rounded-xl bg-white';
+            const t = document.createElement('table');
+            t.className = 'min-w-full text-xs';
+            t.innerHTML = `
+                <thead class="bg-emerald-600 text-white">
+                    <tr>${columns.map(c => `<th class="text-left px-3 py-2">${esc(c)}</th>`).join('')}</tr>
+                </thead>
+                <tbody>
+                    ${dataRows.map((r, i) => {
+                        const vals = Array.isArray(r) ? r : columns.map(c => r[c]);
+                        return `<tr class="${i % 2 === 0 ? 'bg-white' : 'bg-slate-50'}">${vals.map(v => `<td class="px-3 py-2 border-t border-slate-100 align-top">${esc(v ?? '')}</td>`).join('')}</tr>`;
+                    }).join('')}
+                </tbody>`;
+            wrap.appendChild(t);
+            block.appendChild(wrap);
+        }
+
+        function renderPayload(text, ui) {
+            if (!ui || !ui.type) {
+                addBubble(text || 'Lab assistant ready.', false);
+                return;
+            }
+            const block = document.createElement('div');
+            if (text) {
+                const p = document.createElement('p');
+                p.className = 'text-slate-800';
+                p.innerHTML = esc(text).replace(/\n/g, '<br>');
+                block.appendChild(p);
+            }
+            if (ui.type === 'lab_test_cards') {
+                const wrap = document.createElement('div');
+                wrap.className = 'space-y-2';
+                (ui.lab_test_cards || []).forEach(x => {
+                    wrap.appendChild(card(
+                        `<p class="font-semibold">${esc(x.test_id || '-')} • ${esc(x.patient_name || '-')}</p>` +
+                        `<p class="text-xs text-slate-600">${esc(x.test_type || '-')} | ${esc(x.department || '-')} | ${esc(x.status || '-')}</p>` +
+                        `<p class="text-xs text-slate-600 mt-1">Doctor: ${esc(x.doctor_name || '-')} | Priority: ${esc(x.priority || '-')} | Result: ${esc(x.result_status || '-')}</p>` +
+                        `${x.report_id ? `<div class="mt-2"><a class="text-blue-600 underline mr-2" target="_blank" href="/report/view/${x.report_id}">View</a><a class="text-indigo-600 underline" href="/report/download/${x.report_id}">PDF</a></div>` : ''}`
+                    ));
+                });
+                block.appendChild(wrap);
+            }
+            if (ui.type === 'notification_cards') {
+                const wrap = document.createElement('div');
+                wrap.className = 'space-y-2';
+                (ui.notification_cards || []).forEach(x => {
+                    wrap.appendChild(card(
+                        `<p class="font-semibold">${esc(x.title || '-')}</p>` +
+                        `<p class="text-xs text-slate-600">${esc(x.category || '-')} | ${esc(String(x.created_at || '').slice(0, 16))}</p>` +
+                        `<p class="text-xs mt-1">${esc(x.message || '')}</p>`
+                    ));
+                });
+                block.appendChild(wrap);
+            }
+            if (ui.table) {
+                renderChatTable(block, ui.table);
+            }
+            botBlock(block);
+        }
+
+        function showTyping() {
+            const row = document.createElement('div');
+            row.id = 'typingRow';
+            row.className = 'flex justify-start';
+            row.innerHTML = '<div class="chat-bot rounded-2xl px-4 py-3 text-sm shadow-sm"><span class="inline-flex items-center gap-1 text-slate-500"><i class="fas fa-circle-notch fa-spin"></i> Assistant is typing...</span></div>';
+            HSASChat.bind(chatMessages).append(row);
+        }
+
+        function hideTyping() {
+            const r = document.getElementById('typingRow');
+            if (r) r.remove();
+        }
+
+        function loadRoleChatHistory() {
+            if (chatMessages.childElementCount) return;
+            renderPayload(
+                'Lab assistant ready. Ask about pending tests, urgent requests, delayed reports, report updates, lab slots, and package requests.',
+                null
+            );
+            renderQuickRow(defaultQuickOptions);
+        }
+
+        let chatBusy=false;
+        async function sendChat(textFromAction = null) {
+            if(chatBusy)return;
+            const input = document.getElementById('chatInput');
+            const message = (textFromAction || input.value || '').trim();
+            if (!message) return;
+            chatBusy=true;
+            addBubble(message, true);
+            input.value = '';
+            showTyping();
+            let refreshDashboard = false;
+            try {
+                const data = await api('/chat/lab', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message })
+                });
+                renderPayload(data.response || 'Unable to process request.', data.ui || null);
+                if (data.ui && data.ui.quick_replies) renderQuickRow(data.ui.quick_replies);
+                refreshDashboard = true;
+            } catch (err) {
+                addBubble(err.message || 'Unable to process request.', false);
+            } finally {
+                hideTyping();
+                chatBusy=false;
+            }
+            if (refreshDashboard) loadAll();
+        }
+
+        document.getElementById('searchInput').addEventListener('input', loadQueue);
+        document.getElementById('departmentFilter').addEventListener('input', loadQueue);
+        document.getElementById('testTypeFilter').addEventListener('input', loadQueue);
+        document.getElementById('dateFromFilter').addEventListener('change', loadQueue);
+        document.getElementById('dateToFilter').addEventListener('change', loadQueue);
+        document.getElementById('refreshBtn').addEventListener('click', loadAll);
+        document.getElementById('clearFilterBtn').addEventListener('click', () => {
+            document.getElementById('searchInput').value = '';
+            document.getElementById('departmentFilter').value = '';
+            document.getElementById('testTypeFilter').value = '';
+            document.getElementById('dateFromFilter').value = '';
+            document.getElementById('dateToFilter').value = '';
+            activeFilter = 'all';
+            renderFilters();
+            loadAll();
+        });
+        document.getElementById('closeResultModal').addEventListener('click', closeResultModal);
+        document.getElementById('saveResultBtn').addEventListener('click', saveResults);
+
+        document.getElementById('chatToggle').addEventListener('click', () => document.getElementById('chatPanel').classList.toggle('hidden'));
+        document.getElementById('chatClose').addEventListener('click', () => document.getElementById('chatPanel').classList.add('hidden'));
+        document.getElementById('chatSend').addEventListener('click', () => sendChat());
+        document.getElementById('chatInput').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.repeat && !e.isComposing){e.preventDefault();sendChat();} });
+
+        document.getElementById('slotForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const payload = {
+                patient_id: parseInt(document.getElementById('slotPatientId').value, 10),
+                lab_test_request_id: document.getElementById('slotLabTestId').value ? parseInt(document.getElementById('slotLabTestId').value, 10) : null,
+                slot_date: document.getElementById('slotDate').value,
+                slot_time: document.getElementById('slotTime').value,
+                lab_room: document.getElementById('slotRoom').value || 'LAB-COUNTER-1'
+            };
+            try {
+                const out = await api('/api/lab/slots', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                setText('slotMsg', out.message || 'Slot booked.', true);
+                e.target.reset();
+            } catch (err) {
+                setText('slotMsg', err.message || 'Unable to book slot.', false);
+            }
+        });
+
+        document.getElementById('packageForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const payload = {
+                patient_id: parseInt(document.getElementById('pkgPatientId').value, 10),
+                package_code: document.getElementById('pkgCode').value
+            };
+            try {
+                const out = await api('/api/lab/packages/create', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                setText('packageMsg', out.message || 'Package created.', true);
+                e.target.reset();
+                await loadAll();
+            } catch (err) {
+                setText('packageMsg', err.message || 'Unable to create package.', false);
+            }
+        });
+
+        renderFilters();
+        loadAll();
+        loadRoleChatHistory();
+    </script>
+</body>
+</html>
